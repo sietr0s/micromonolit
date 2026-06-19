@@ -1,0 +1,2 @@
+[console_scripts]
+rlm = src.cli:main

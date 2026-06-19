@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx *)",
+      "Bash(/usr/bin/node *)",
+      "Bash(cp *)",
+      "Bash(chmod *)",
+      "Bash(rm *)",
+      "Bash(npm link)",
+      "Bash(/usr/bin/bash *)",
+      "Bash(file *)",
+      "Bash(npm install *)",
+      "Bash(timeout *)",
+      "Bash(true)"
+    ]
+  },
+  "$version": 3
+}

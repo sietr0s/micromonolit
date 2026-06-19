@@ -1,0 +1,24 @@
+{
+  "env": {
+    "OPENAI_API_KEY": "sk-AYCrHp552RUfk2cn9_ppDQ"
+  },
+  "modelProviders": {
+    "openai": [
+      {
+        "id": "Qwen3-Coder-Next-262k-Gigacode",
+        "name": "Qwen3-Coder-Next-262k-Gigacode",
+        "description": "Qwen3-Coder-Next-262k-Gigacode via BCM-HUB",
+        "envKey": "OPENAI_API_KEY",
+        "baseUrl": "https://bcm-hub.delta.sbrf.ru/llm/v1"
+      },
+      {
+        "id": "GigaChat-3-Ultra",
+        "name": "GigaChat-3-Ultra",
+        "description": "GigaChat-3-Ultra via IFT",
+        "envKey": "OPENAI_API_KEY",
+        "baseUrl": "https://bcm-hub.delta.sbrf.ru/llm/v1"
+      }
+    ]
+  },
+  "$version": 1
+}
