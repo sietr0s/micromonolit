@@ -22,6 +22,9 @@ from src.core.exceptions import UnauthorizedError
 from src.core.security import decode_access_token
 from src.modules.auth.repository import AuthRepository
 from src.modules.auth.service import AuthService
+from src.modules.media.repository import StoredFileRepository
+from src.modules.media.service import MediaService
+from src.modules.media.storage.base import StorageProvider
 from src.modules.notifications.providers.base import NotificationProvider
 from src.modules.notifications.providers.smtp import SmtpProvider
 from src.modules.notifications.repository import (
@@ -190,3 +193,27 @@ def get_notification_service(
         log_repo=log_repo,
         provider=provider,
     )
+
+
+# --- Media ---
+
+
+def get_stored_file_repository() -> StoredFileRepository:
+    """Фабрика репозитория файлов."""
+    return StoredFileRepository()
+
+
+def get_storage_provider() -> StorageProvider:
+    """Провайдер хранилища (LocalStorage по умолчанию)."""
+    from src.modules.media.storage.local import LocalStorage
+
+    return LocalStorage()
+
+
+def get_media_service(
+    repo: StoredFileRepository = Depends(get_stored_file_repository),
+    storage: StorageProvider = Depends(get_storage_provider),
+    bus: MessageBus = Depends(get_message_bus),
+) -> MediaService:
+    """Фабрика сервиса media."""
+    return MediaService(repository=repo, storage=storage, message_bus=bus)
