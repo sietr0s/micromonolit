@@ -1,0 +1,203 @@
+# Архитектура
+
+## Обзор
+
+Сервис построен по принципу **Modular Monolith** — приложение состоит из изолированных модулей, работающих в одном процессе. Каждый модуль спроектирован так, чтобы в будущем его можно было вынести в отдельный микросервис **без переписывания бизнес-логики**.
+
+## Принципы
+
+| Принцип | Описание |
+|---------|----------|
+| **Изоляция модулей** | Модули не импортируют друг друга напрямую |
+| **Связь через шину** | Взаимодействие между модулями — только через события (MessageBus) |
+| **Интерфейсы (Protocol)** | Зависимости между модулями — через абстракции, не реализации |
+| **Нет ForeignKey между модулями** | Каждая таблица принадлежит одному модулю, связи — по UUID |
+| **DI-контейнер** | FastAPI Depends для внедрения зависимостей |
+| **Единый реестр топиков** | Все топики шины определены в `BusTopics` — нет хардкода строк |
+
+## Стек технологий
+
+| Компонент | Технология |
+|-----------|------------|
+| Язык | Python 3.11+ |
+| Фреймворк | FastAPI |
+| БД | PostgreSQL |
+| ORM | SQLAlchemy 2.0 (async) |
+| Миграции | Alembic |
+| Валидация | Pydantic v2 |
+| Настройки | pydantic-settings |
+| Драйвер БД | asyncpg |
+| Хэширование | bcrypt |
+| JWT | PyJWT |
+| Шина сообщений | aiokafka / in-memory |
+| Telegram API | Telethon |
+
+## Структура проекта
+
+```
+src/
+├── base/                        # Базовые абстракции
+│   ├── model.py                 # Base, BaseModel — абстрактная модель с id, created_at, updated_at
+│   ├── repository.py            # BaseRepository — дженерик CRUD
+│   └── service.py               # BaseService — прокси над репозиторием
+│
+├── core/                        # Ядро приложения
+│   ├── config.py                # Settings — настройки из .env
+│   ├── database.py              # engine, async_sessionmaker, get_session
+│   ├── security.py              # hash_password, verify_password, JWT
+│   ├── exceptions.py            # AppException, NotFoundError, ConflictError, UnauthorizedError
+│   ├── dependencies.py          # FastAPI Depends (get_db_session, get_current_user, фабрики сервисов)
+│   └── bus_topics.py            # BusTopics — реестр всех топиков шины
+│
+├── bus/                         # Шина сообщений
+│   ├── interface.py             # MessageBus (Protocol) — интерфейс шины
+│   ├── schemes.py               # BaseEvent — базовый класс событий
+│   ├── in_memory/               # In-memory реализация (для монолита)
+│   │   ├── producer.py          # InMemoryProducer
+│   │   └── consumer.py          # InMemoryConsumer
+│   └── kafka/                   # Kafka реализация (для микросервисов)
+│       ├── producer.py          # KafkaProducerBus
+│       └── consumer.py          # KafkaConsumerRouter
+│
+├── modules/                     # Бизнес-модули
+│   ├── auth/                    # Модуль авторизации
+│   │   ├── models.py            # AuthAccount (email, hashed_password)
+│   │   ├── schemas/api.py       # RegisterRequest, LoginRequest, TokenResponse
+│   │   ├── schemas/events.py    # UserRegistered, UserLoggedIn
+│   │   ├── repository.py        # AuthRepository (+ get_by_email)
+│   │   ├── service.py           # AuthService (register, login)
+│   │   └── router.py            # POST /auth/register, POST /auth/login
+│   │
+│   └── users/                   # Модуль пользователей
+│       ├── models.py            # UserProfile (auth_id, first_name, last_name, avatar_url, bio)
+│       ├── schemas/api.py       # UserCreate, UserRead, UserUpdate
+│       ├── schemas/events.py    # ProfileCreated, ProfileUpdated, ProfileDeleted
+│       ├── repository.py        # UserRepository (+ get_by_auth_id)
+│       ├── service.py           # UserService (create, get, update, delete)
+│       ├── handlers.py          # Обработчики событий из шины
+│       └── router.py            # POST /users/, GET /users/me, PATCH /users/me, DELETE /users/me
+│
+│   └── telegram_clients/        # Модуль Telegram-клиентов
+│       ├── models.py            # TelegramAccount (auth_id, phone, session_file, is_connected, ...)
+│       ├── schemas/api.py       # PhoneRequest, CodeRequest, PasswordRequest, AccountRead, ChatRead, MessageRead
+│       ├── schemas/events.py    # TgMessageReceived, TgMessageSend, TgAccountConnected, TgAccountDisconnected
+│       ├── repository.py        # TelegramAccountRepository (+ get_by_auth_id, get_connected_accounts)
+│       ├── client_manager.py    # TelegramClientManager — singleton управления Telethon-клиентами
+│       ├── service.py           # TelegramClientService (auth, CRUD, chats, messages)
+│       ├── handlers.py          # Подписка на tg.message.send
+│       └── router.py            # POST /auth/phone, /auth/code, /auth/password, GET /, DELETE /{id}, chats, messages
+│
+│   └── notifications/           # Модуль нотификаций
+│       ├── models.py            # NotificationTemplate, NotificationLog
+│       ├── schemas/api.py       # TemplateCreate, TemplateRead, TemplateUpdate, NotificationLogRead
+│       ├── schemas/events.py    # NotificationSend
+│       ├── repository.py        # NotificationTemplateRepository, NotificationLogRepository
+│       ├── providers/           # Абстракция провайдеров (Protocol + SMTP)
+│       │   ├── base.py          # NotificationProvider (Protocol)
+│       │   └── smtp.py          # SmtpProvider (aiosmtplib)
+│       ├── template_engine.py   # Jinja2 рендеринг (БД → файлы)
+│       ├── service.py           # NotificationService (шаблоны, отправка, история)
+│       ├── handlers.py          # Подписка на notification.send
+│       └── router.py            # CRUD шаблонов, история (admin)
+│
+│   └── media/                   # Модуль медиа-файлов
+│       ├── models.py            # StoredFile (id, filename, content_type, size_bytes, storage_key, is_public)
+│       ├── schemas/api.py       # FileRead, FileUploadResponse
+│       ├── schemas/events.py    # MediaUploaded, MediaDeleted
+│       ├── repository.py        # StoredFileRepository
+│       ├── storage/             # Абстракция хранилищ (Protocol + LocalStorage)
+│       │   ├── base.py          # StorageProvider (Protocol: put, get, delete, generate_url)
+│       │   └── local.py         # LocalStorage (2-level sharding: ab/cd/uuid.ext)
+│       ├── service.py           # MediaService (upload, get, download, delete)
+│       ├── handlers.py          # register_handlers placeholder
+│       └── routers/             # Разделение публичных и внутренних роутов
+│           ├── __init__.py      # Экспорт public_router, internal_router
+│           ├── public.py        # /media/ (JWT для upload/delete, is_public для GET)
+│           └── internal.py      # /internal/media/ (без JWT, без is_public проверок)
+│
+└── main.py                      # Точка входа: инициализация шины, ClientManager, LocalStorage, lifespan, FastAPI app
+```
+
+## Слои внутри модуля
+
+Каждый модуль следует трёхслойной архитектуре:
+
+```
+Router (HTTP) → Service (бизнес-логика) → Repository (БД)
+     │                  │
+     │                  └──→ MessageBus (события)
+     │
+     └──→ Depends (DI-контейнер)
+```
+
+- **Router** — принимает HTTP-запросы, валидирует через Pydantic, вызывает сервис
+- **Service** — содержит бизнес-логику, публикует события, не знает про HTTP
+- **Repository** — работает с SQLAlchemy, не знает про бизнес-логику
+
+## Особенность: ClientManager
+
+Модуль `telegram_clients` содержит уникальный компонент — `TelegramClientManager`. Это singleton, который не вписывается в стандартную трёхслойную архитектуру, так как Telethon требует держать подключение открытым для получения входящих сообщений.
+
+```
+TelegramClientManager (singleton)
+├── clients: dict[account_id, TelegramClient]
+├── on_new_message → publish(TG_MESSAGE_RECEIVED)
+├── send_message(account_id, chat_id, text)
+├── connect_account / disconnect_account
+└── get_chats / get_messages / get_me
+```
+
+**Жизненный цикл:**
+- **Startup** — загружает все `is_connected=True` аккаунты из БД и подключает их
+- **Runtime** — держит подключения открытыми, обрабатывает входящие сообщения
+- **Shutdown** — отключает все клиенты
+
+Сервис делегирует работу с Telethon клиент-менеджеру, а персистентность — репозиторию.
+
+## Роли пользователей
+
+Модель `AuthAccount` содержит поле `role` (`user` / `admin`). Роль записывается в JWT и проверяется через зависимости:
+
+| Зависимость | Описание |
+|-------------|----------|
+| `get_current_user` | Любой авторизованный пользователь |
+| `get_current_admin` | Только администратор (role=admin) |
+
+Роль по умолчанию — `user`. Администраторы создаются вручную через БД или специальный эндпоинт.
+
+## Фильтрация (base/filters.py)
+
+Универсальная фильтрация для репозиториев и внутренних роутов. Формат: `field+operator+value`.
+
+```python
+# Пример: GET /internal/users/?filters=auth_id+eq+550e8400-...&filters=email+eq+test@test.com
+filters = parse_filters(["auth_id+eq+550e8400-...", "email+eq+test@test.com"])
+stmt = apply_filters(stmt, MyModel, filters)
+```
+
+Операторы: `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `like`, `ilike`, `in`.
+
+## Внутренние роуты (/internal/)
+
+Роуты с префиксом `/internal/` — для межмодульного взаимодействия. Без JWT-авторизации, доступ ограничен network-level (Docker network, k8s NetworkPolicy).
+
+## Межмодульное взаимодействие
+
+Модули **не импортируют друг друга напрямую**. Для взаимодействия используются:
+
+1. **Шина событий (MessageBus)** — для асинхронной связи (fire-and-forget)
+2. **HTTP-запросы к `/internal/`** — для синхронных запросов между модулями
+
+**Пример:** Если модулю `notifications` нужно получить файл из модуля `media`:
+
+```python
+# НЕПРАВИЛЬНО:
+from src.modules.media.service import MediaService  # прямой импорт запрещён
+
+# ПРАВИЛЬНО:
+async with httpx.AsyncClient() as client:
+    response = await client.get(f"http://localhost:8000/internal/media/{file_id}")
+    file_data = response.json()
+```
+
+Модуль `media` спроектирован как независимый сервис — файлы не имеют владельца (`auth_id`), доступ контролируется через `is_public` (публичный доступ) или network-level (внутренний API).
