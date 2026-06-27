@@ -22,6 +22,8 @@ from src.core.config import settings
 from src.core.database import engine
 from src.core.exceptions import AppException
 from src.modules.auth.router import router as auth_router
+from src.modules.media.routers import internal_router as media_internal_router
+from src.modules.media.routers import public_router as media_router
 from src.modules.notifications.handlers import (
     register_handlers as register_notification_handlers,
 )
@@ -104,6 +106,12 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
+    # Создаём папку для загрузок если LocalStorage
+    if settings.MEDIA_STORAGE_PROVIDER == "local":
+        from src.modules.media.storage.local import LocalStorage
+
+        LocalStorage().ensure_base_path()
+
     # Подключаем все ранее авторизованные Telegram-аккаунты
     await _restore_tg_sessions()
 
@@ -170,3 +178,5 @@ app.include_router(
 app.include_router(
     tg_router, prefix="/telegram-clients", tags=["TelegramClients"]
 )
+app.include_router(media_router, prefix="/media", tags=["Media"])
+app.include_router(media_internal_router, prefix="/internal/media", tags=["Internal"])
