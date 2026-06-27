@@ -9,7 +9,7 @@ Docker network / k8s NetworkPolicy.
 
 import uuid
 
-from fastapi import APIRouter, Depends, UploadFile, status
+from fastapi import APIRouter, Depends, Form, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +28,7 @@ router = APIRouter()
 )
 async def upload_file(
     file: UploadFile,
-    is_public: bool = False,
+    is_public: bool = Form(default=False),
     session: AsyncSession = Depends(get_db_session),
     service: MediaService = Depends(get_media_service),
 ) -> FileUploadResponse:
