@@ -213,4 +213,31 @@ if email:
 
 URL внутреннего API вынесен в настройки: `settings.INTERNAL_API_BASE_URL = "http://localhost:8000/internal"`.
 
+## Общие HTTP-клиенты (src/core/clients/)
+
+Для устранения дублирования кода общие HTTP-клиенты вынесены в модуль `src/core/clients/`:
+
+| Клиент | Методы | Описание |
+|--------|--------|----------|
+| `UsersHTTPClient` | `resolve_user_by_auth_id(auth_id)` | Резолв email по auth_id |
+| `MediaHTTPClient` | `upload_media_to_storage(...)`, `get_media_file(file_id)`, `delete_media_file(file_id)` | Работа с media модулем |
+
+**Пример использования:**
+
+```python
+# В любом модуле:
+from src.core.clients import UsersHTTPClient, MediaHTTPClient
+
+users_client = UsersHTTPClient()
+email = await users_client.resolve_user_by_auth_id(auth_id)
+
+media_client = MediaHTTPClient()
+file_id = await media_client.upload_media_to_storage(...)
+```
+
+**Преимущества:**
+- Устранение дублирования кода
+- Единая точка расширения
+- Упрощение тестирования
+
 Модуль `media` спроектирован как независимый сервис — файлы не имеют владельца (`auth_id`), доступ контролируется через `is_public` (публичный доступ) или network-level (внутренний API).
