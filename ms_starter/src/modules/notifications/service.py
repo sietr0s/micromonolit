@@ -9,8 +9,8 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.service import BaseService
+from src.core.clients import UsersHTTPClient
 from src.core.exceptions import NotFoundError
-from src.modules.notifications.http_client import resolve_user_by_auth_id
 from src.modules.notifications.models import NotificationLog, NotificationTemplate
 from src.modules.notifications.providers.base import NotificationProvider
 from src.modules.notifications.repository import (
@@ -40,6 +40,7 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         super().__init__(template_repo)
         self.log_repo = log_repo
         self.provider = provider
+        self._users_client = UsersHTTPClient()
 
     # --- Шаблоны ---
 
@@ -112,7 +113,7 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         """
         # Резолвим recipient если не указан и канал email
         if recipient is None and channel == "email":
-            recipient = await resolve_user_by_auth_id(auth_id)
+            recipient = await self._users_client.resolve_user_by_auth_id(auth_id)
             if recipient is None:
                 # Не удалось резолвить email — создаём лог с ошибкой
                 log = await self.log_repo.create(session, {
