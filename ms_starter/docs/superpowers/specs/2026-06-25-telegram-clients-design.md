@@ -194,18 +194,36 @@ async def handle_send_message(message: dict):
 
 ---
 
-## Media — будущая реализация
+## Media — реализация
 
-В первой версии:
-- `media` в событиях заполняется при получении (извлекаем `type` и `file_id` из Telethon)
-- Отправка media не реализована — `media` в `TgMessageSend` всегда пустой массив
-- Скачивание media не реализовано
+**Статус:** ✅ Реализовано (2026-06-27)
 
-В будущем планируется отдельный файловый сервис:
-- Скачивание media по `file_id` через Telethon
-- Хранение файлов (S3 / локальное)
-- Отправка media через `TgMessageSend.media` с ссылкой на файл
-- Эндпоинты: `GET /telegram-clients/{account_id}/media/{file_id}`, `POST /telegram-clients/{account_id}/media`
+### Входящие сообщения
+
+При получении сообщения с медиа:
+
+1. `TelegramClientManager.download_media()` — скачать bytes из Telegram
+2. `upload_media_to_storage()` — POST /internal/media/upload
+3. Сохранить `file_id` из ответа в `TgMessageReceived.media[].file_id`
+
+**Формат media в событии:**
+
+```json
+{
+  "media": [
+    {
+      "type": "photo",
+      "id": "AQADBAAT...",
+      "file_id": "550e8400-e29b-41d4-a716-446655440000"
+    }
+  ]
+}
+```
+
+**Преимущества:**
+- Подписчики получают готовый `file_id` — могут скачать через `/internal/media/{id}`
+- Telegram-модуль не хранит бинарные данные
+- Файлы независимы — переиспользование в других контекстах
 
 ---
 
