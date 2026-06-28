@@ -17,8 +17,8 @@ from telethon.errors import SessionPasswordNeededError
 
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
+from src.core.clients import MediaHTTPClient
 from src.core.config import settings
-from src.modules.telegram_clients.http_client import upload_media_to_storage
 from src.modules.telegram_clients.schemas.events import (
     TgMessageReceived,
 )
@@ -38,6 +38,7 @@ class TelegramClientManager:
         self._clients: dict[uuid.UUID, TelegramClient] = {}
         self._message_bus = message_bus
         self._phone_code_hashes: dict[uuid.UUID, str] = {}
+        self._media_client = MediaHTTPClient()
 
     def _get_session_path(self, account_id: uuid.UUID) -> str:
         """Формирует путь к session-файлу."""
@@ -166,7 +167,7 @@ class TelegramClientManager:
                     content_type = "application/octet-stream"
 
                     # Загружаем в storage через internal API
-                    storage_file_id = await upload_media_to_storage(
+                    storage_file_id = await self._media_client.upload_media_to_storage(
                         media_bytes,
                         filename=filename,
                         content_type=content_type,
