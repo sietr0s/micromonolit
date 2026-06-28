@@ -14,6 +14,11 @@ class TgMessageReceived(BaseEvent):
 
     Публикуется ClientManager при получении сообщения
     от любого подключённого аккаунта.
+
+    media: list[dict] где каждый элемент содержит:
+        - type: тип медиа (photo, video, voice, etc.)
+        - id: Telegram file_id
+        - file_id: ID файла в storage (после загрузки), может быть None
     """
 
     event_name: str = BusTopics.TG_MESSAGE_RECEIVED
@@ -22,7 +27,7 @@ class TgMessageReceived(BaseEvent):
     message_id: int
     sender_id: int | None = None
     text: str | None = None
-    media: list[dict] = []
+    media: list[dict[str, str | None]] = []
 
 
 class TgMessageSend(BaseEvent):

@@ -18,6 +18,7 @@ from telethon.errors import SessionPasswordNeededError
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
 from src.core.config import settings
+from src.modules.telegram_clients.http_client import upload_media_to_storage
 from src.modules.telegram_clients.schemas.events import (
     TgMessageReceived,
 )
@@ -145,14 +146,37 @@ class TelegramClientManager:
             """Публикует входящее сообщение в шину."""
             try:
                 # Извлекаем media
-                media: list[dict[str, str]] = []
+                media: list[dict[str, str | None]] = []
                 if event.message.media:
                     media_type = type(event.message.media).__name__.lower()
+                    telegram_file_id = (
+                        str(event.message.media.id)
+                        if hasattr(event.message.media, "id")
+                        else ""
+                    )
+
+                    # Скачиваем медиа из Telegram
+                    media_bytes = await client.download_media(
+                        event.message.media,
+                        bytes=True,
+                    )
+
+                    # Определяем filename и content_type
+                    filename = f"{telegram_file_id}.dat"
+                    content_type = "application/octet-stream"
+
+                    # Загружаем в storage через internal API
+                    storage_file_id = await upload_media_to_storage(
+                        media_bytes,
+                        filename=filename,
+                        content_type=content_type,
+                        is_public=False,
+                    )
+
                     media.append({
                         "type": media_type,
-                        "id": str(event.message.media.id)
-                        if hasattr(event.message.media, "id")
-                        else "",
+                        "id": telegram_file_id,
+                        "file_id": storage_file_id,
                     })
 
                 msg_event = TgMessageReceived(
