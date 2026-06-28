@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # Приложение
     APP_TITLE: str = "Modular Monolith"
     DEBUG: bool = False
+    PORT: int = 8000
 
     # Telegram (Telethon)
     TG_API_ID: int = 0
