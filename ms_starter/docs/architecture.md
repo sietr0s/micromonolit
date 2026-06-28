@@ -200,4 +200,17 @@ async with httpx.AsyncClient() as client:
     file_data = response.json()
 ```
 
+**Пример для notifications модуля:** Резолв email по auth_id через internal API users:
+
+```python
+from src.modules.notifications.http_client import resolve_user_by_auth_id
+
+# Внутри сервиса нотификаций
+email = await resolve_user_by_auth_id(auth_id)
+if email:
+    await send_email(email, subject, body)
+```
+
+URL внутреннего API вынесен в настройки: `settings.INTERNAL_API_BASE_URL = "http://localhost:8000/internal"`.
+
 Модуль `media` спроектирован как независимый сервис — файлы не имеют владельца (`auth_id`), доступ контролируется через `is_public` (публичный доступ) или network-level (внутренний API).

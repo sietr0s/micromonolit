@@ -34,7 +34,7 @@ async def upload_media_to_storage(
             data = {"is_public": str(is_public).lower()}
 
             response = await client.post(
-                f"http://localhost:{settings.PORT}/internal/media/",
+                f"{settings.INTERNAL_API_BASE_URL}/media/",
                 files=files,
                 data=data,
                 timeout=10.0,
@@ -63,7 +63,7 @@ async def resolve_user_by_auth_id(auth_id: uuid.UUID | str) -> str | None:
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(
-                f"http://localhost:{settings.PORT}/internal/users/",
+                f"{settings.INTERNAL_API_BASE_URL}/users/",
                 params={"filters": f"auth_id+eq+{auth_id}"},
                 timeout=5.0,
             )

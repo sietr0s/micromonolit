@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.service import BaseService
 from src.core.exceptions import NotFoundError
+from src.modules.notifications.http_client import resolve_user_by_auth_id
 from src.modules.notifications.models import NotificationLog, NotificationTemplate
 from src.modules.notifications.providers.base import NotificationProvider
 from src.modules.notifications.repository import (
@@ -97,7 +98,7 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         template_name: str,
         channel: str,
         body: dict,
-        recipient: str,
+        recipient: str | None = None,
     ) -> NotificationLog:
         """
         Отправить уведомление.
@@ -106,7 +107,26 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         2. Рендерить Jinja2
         3. Отправить через провайдер
         4. Сохранить в лог
+
+        Если recipient=None и channel="email", резолвим email по auth_id.
         """
+        # Резолвим recipient если не указан и канал email
+        if recipient is None and channel == "email":
+            recipient = await resolve_user_by_auth_id(auth_id)
+            if recipient is None:
+                # Не удалось резолвить email — создаём лог с ошибкой
+                log = await self.log_repo.create(session, {
+                    "auth_id": auth_id,
+                    "channel": channel,
+                    "template_name": template_name,
+                    "recipient": None,
+                    "subject": template_name,
+                    "body": str(body),
+                    "status": "failed",
+                    "error_message": "Не удалось получить email получателя",
+                })
+                return log
+
         # Ищем шаблон
         template_data = await find_template(session, template_name, channel)
 

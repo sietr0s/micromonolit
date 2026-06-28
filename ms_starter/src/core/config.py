@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     PORT: int = 8000
 
+    # Internal API (межмодульное взаимодействие)
+    INTERNAL_API_BASE_URL: str = "http://localhost:8000/internal"
+
     # Telegram (Telethon)
     TG_API_ID: int = 0
     TG_API_HASH: str = ""
