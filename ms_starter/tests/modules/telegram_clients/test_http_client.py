@@ -4,16 +4,14 @@
 Используем respx для моков HTTP-запросов.
 """
 
-import json
 
-import pytest
 import respx
-from httpx import AsyncClient, Response
+from httpx import Response
 
 from src.core.config import settings
 from src.modules.telegram_clients.http_client import (
-    upload_media_to_storage,
     resolve_user_by_auth_id,
+    upload_media_to_storage,
 )
 
 

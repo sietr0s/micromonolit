@@ -5,13 +5,12 @@
 """
 
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import respx
 from httpx import Response
 
-from src.bus.in_memory.producer import InMemoryProducer
 from src.core.bus_topics import BusTopics
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 
@@ -55,11 +54,11 @@ async def test_on_new_message_with_photo_uploads_to_storage():
         return decorator
 
     mock_client.on = mock_on
-    
+
     # Mock download_media — возвращает bytes
     async def mock_download_media(media, bytes=True):
         return b"fake image data"
-    
+
     mock_client.download_media = mock_download_media
 
     # Создаём менеджер с моком шины
@@ -74,7 +73,7 @@ async def test_on_new_message_with_photo_uploads_to_storage():
     mock_event = MagicMock()
     mock_event.chat_id = -1001234567890
     mock_event.sender_id = 123456789
-    
+
     # Mock message
     mock_message = MagicMock()
     mock_message.id = 42
@@ -82,7 +81,7 @@ async def test_on_new_message_with_photo_uploads_to_storage():
     mock_message.media = MagicMock()
     mock_message.media.id = telegram_media_id
     mock_message.media.__class__.__name__ = "MessageMediaPhoto"
-    
+
     mock_event.message = mock_message
 
     # Вызываем зарегистрированный handler
@@ -92,7 +91,7 @@ async def test_on_new_message_with_photo_uploads_to_storage():
     # Проверяем что сообщение было опубликовано
     assert len(published_messages) == 1
     topic, message = published_messages[0]
-    
+
     assert topic == BusTopics.TG_MESSAGE_RECEIVED
     assert message["account_id"] == str(account_id)
     assert message["chat_id"] == -1001234567890
@@ -131,10 +130,10 @@ async def test_on_new_message_with_media_upload_error():
         return decorator
 
     mock_client.on = mock_on
-    
+
     async def mock_download_media(media, bytes=True):
         return b"fake image data"
-    
+
     mock_client.download_media = mock_download_media
 
     manager = TelegramClientManager(MockBus())
@@ -147,14 +146,14 @@ async def test_on_new_message_with_media_upload_error():
     mock_event = MagicMock()
     mock_event.chat_id = -1001234567890
     mock_event.sender_id = 123456789
-    
+
     mock_message = MagicMock()
     mock_message.id = 42
     mock_message.text = "Сообщение с медиа"
     mock_message.media = MagicMock()
     mock_message.media.id = "media123"
     mock_message.media.__class__.__name__ = "MessageMediaDocument"
-    
+
     mock_event.message = mock_message
 
     assert len(registered_handlers) == 1
@@ -163,7 +162,7 @@ async def test_on_new_message_with_media_upload_error():
     # Проверяем что сообщение опубликовано с file_id=None
     assert len(published_messages) == 1
     topic, message = published_messages[0]
-    
+
     assert topic == BusTopics.TG_MESSAGE_RECEIVED
     assert len(message["media"]) == 1
     assert message["media"][0]["file_id"] is None
@@ -189,7 +188,7 @@ async def test_on_new_message_without_media():
         return decorator
 
     mock_client.on = mock_on
-    
+
     # download_media не должен вызываться
     mock_client.download_media = AsyncMock(return_value=b"should not be called")
 
@@ -202,12 +201,12 @@ async def test_on_new_message_without_media():
     mock_event = MagicMock()
     mock_event.chat_id = -1001234567890
     mock_event.sender_id = 123456789
-    
+
     mock_message = MagicMock()
     mock_message.id = 42
     mock_message.text = "Текстовое сообщение"
     mock_message.media = None  # Нет медиа
-    
+
     mock_event.message = mock_message
 
     assert len(registered_handlers) == 1
@@ -215,7 +214,7 @@ async def test_on_new_message_without_media():
 
     assert len(published_messages) == 1
     topic, message = published_messages[0]
-    
+
     assert topic == BusTopics.TG_MESSAGE_RECEIVED
     assert message["text"] == "Текстовое сообщение"
     assert message["media"] == []
@@ -259,10 +258,10 @@ async def test_on_new_message_with_video_uploads_to_storage():
         return decorator
 
     mock_client.on = mock_on
-    
+
     async def mock_download_media(media, bytes=True):
         return b"fake video data"
-    
+
     mock_client.download_media = mock_download_media
 
     manager = TelegramClientManager(MockBus())
@@ -274,14 +273,14 @@ async def test_on_new_message_with_video_uploads_to_storage():
     mock_event = MagicMock()
     mock_event.chat_id = -1001234567890
     mock_event.sender_id = 123456789
-    
+
     mock_message = MagicMock()
     mock_message.id = 43
     mock_message.text = "Видео"
     mock_message.media = MagicMock()
     mock_message.media.id = telegram_media_id
     mock_message.media.__class__.__name__ = "MessageMediaDocument"
-    
+
     mock_event.message = mock_message
 
     assert len(registered_handlers) == 1
@@ -289,7 +288,7 @@ async def test_on_new_message_with_video_uploads_to_storage():
 
     assert len(published_messages) == 1
     topic, message = published_messages[0]
-    
+
     assert topic == BusTopics.TG_MESSAGE_RECEIVED
     assert len(message["media"]) == 1
     assert message["media"][0]["type"] == "messagemediadocument"
