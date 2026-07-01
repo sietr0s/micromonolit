@@ -8,8 +8,9 @@ UserProfile отделён от AuthAccount — это ключевое реше
 
 import uuid
 
-from sqlalchemy import String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import String, Text, ForeignKey
+from sqlalchemy.types import Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.base.model import BaseModel
 
@@ -52,4 +53,33 @@ class UserProfile(BaseModel):
     bio: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
+    )
+    # Foreign key к таблице telegram — связь один-к-одному
+    telegram_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("telegram.id"), nullable=True
+    )
+    # Relationship к модели Telegram
+    telegram: Mapped["Telegram | None"] = relationship(
+        "Telegram", back_populates="user_profile", uselist=False
+    )
+
+
+class Telegram(BaseModel):
+    """
+    Модель Telegram-аккаунта.
+
+    Хранит данные Telegram: telegram_id, username, имена.
+    На неё ссылается UserProfile через foreign key.
+    """
+
+    __tablename__ = "telegram"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    telegram_id: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    telegram_username: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    telegram_first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    telegram_last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    user_profile: Mapped["UserProfile | None"] = relationship(
+        "UserProfile", back_populates="telegram", uselist=False
     )
