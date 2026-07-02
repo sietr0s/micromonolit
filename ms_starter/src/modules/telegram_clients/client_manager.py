@@ -150,27 +150,26 @@ class TelegramClientManager:
             try:
                 # Проверяем настройки чтения - получаем сессию из контекста
                 session = get_db_session_context()
-                if session:
-                    # Определяем тип чата
-                    if event.is_private:
-                        chat_type = ChatType.PRIVATE
-                    elif event.is_group:
-                        chat_type = ChatType.GROUP
-                    elif event.is_channel:
-                        chat_type = ChatType.SUPERGROUP
-                    else:
-                        chat_type = ChatType.PRIVATE
-                    
-                    should_read = await self.should_read_message(
-                        session,
-                        account_id,
-                        event.chat_id,
-                        chat_type,
-                    )
-                    if not should_read:
-                        return  # Пропускаем сообщение согласно настройкам
+
+                # Определяем тип чата
+                if event.is_private:
+                    chat_type = ChatType.PRIVATE
+                elif event.is_group:
+                    chat_type = ChatType.GROUP
+                elif event.is_channel:
+                    chat_type = ChatType.SUPERGROUP
                 else:
-                    logger.warning("Нет сессии БД в контексте для проверки настроек чтения")
+                    chat_type = ChatType.PRIVATE
+
+                should_read = await self.should_read_message(
+                    session,
+                    account_id,
+                    event.chat_id,
+                    chat_type,
+                )
+
+                if not should_read:
+                    return  # Пропускаем сообщение согласно настройкам
 
                 # Извлекаем media
                 media: list[dict[str, str | None]] = []
