@@ -146,7 +146,7 @@ uvicorn src.main:app --reload
 
 ```python
 # Было (монолит):
-class UserRepository(BaseRepository[UserProfile]):
+class UserRepository(BaseRepository[User]):
     async def get_by_auth_id(self, session, auth_id): ...
 
 # Стало (микросервис):

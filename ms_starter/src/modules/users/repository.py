@@ -10,20 +10,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.repository import BaseRepository
-from src.modules.users.models import Telegram, UserProfile
+from src.modules.users.models import Telegram, User
 
 
-class UserRepository(BaseRepository[UserProfile]):
+class UserRepository(BaseRepository[User]):
     """Репозиторий для работы с профилями пользователей."""
 
     def __init__(self) -> None:
-        super().__init__(UserProfile)
+        super().__init__(User)
 
     async def get_by_auth_id(
         self, session: AsyncSession, auth_id: uuid.UUID
-    ) -> UserProfile | None:
+    ) -> User | None:
         """Найти профиль по ID учётной записи авторизации."""
-        stmt = select(UserProfile).where(UserProfile.auth_id == auth_id)
+        stmt = select(User).where(User.auth_id == auth_id)
         result = await session.execute(stmt)
         return result.scalars().first()
 
@@ -45,11 +45,11 @@ class TelegramRepository(BaseRepository[Telegram]):
     async def get_by_auth_id(
         self, session: AsyncSession, auth_id: uuid.UUID
     ) -> Telegram | None:
-        """Найти Telegram-аккаунт по auth_id (через UserProfile)."""
+        """Найти Telegram-аккаунт по auth_id (через User)."""
         stmt = (
             select(Telegram)
-            .join(UserProfile, UserProfile.telegram_id == Telegram.id)
-            .where(UserProfile.auth_id == auth_id)
+            .join(User, User.telegram_id == Telegram.id)
+            .where(User.auth_id == auth_id)
         )
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
@@ -63,7 +63,7 @@ class TelegramRepository(BaseRepository[Telegram]):
         """Получить список Telegram-аккаунтов с профилями."""
         stmt = (
             select(Telegram)
-            .join(UserProfile, UserProfile.telegram_id == Telegram.id, isouter=True)
+            .join(User, User.telegram_id == Telegram.id, isouter=True)
             .offset(skip)
             .limit(limit)
         )

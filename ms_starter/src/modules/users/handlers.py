@@ -27,18 +27,18 @@ def register_handlers(bus: MessageBus) -> None:
     async def handle_user_registered(message: dict) -> None:
         """Реакция на регистрацию нового пользователя."""
         logger.info(
-            "Новый пользователь зарегистрирован: auth_id=%s, email=%s",
+            "Новый пользователь зарегистрирован: auth_id=%s, identifier=%s",
             message.get("auth_id"),
-            message.get("email"),
+            message.get("identifier"),
         )
 
     @bus.subscribe(BusTopics.USER_LOGGED_IN)
     async def handle_user_logged_in(message: dict) -> None:
         """Реакция на вход пользователя."""
         logger.info(
-            "Пользователь вошёл в систему: auth_id=%s, email=%s",
+            "Пользователь вошёл в систему: auth_id=%s, identifier=%s",
             message.get("auth_id"),
-            message.get("email"),
+            message.get("identifier"),
         )
 
     @bus.subscribe(BusTopics.PROFILE_CREATED)

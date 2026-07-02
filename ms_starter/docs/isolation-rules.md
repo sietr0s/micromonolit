@@ -18,7 +18,7 @@
 | Импорт из `src.base.*` | `from src.base.model import BaseModel` |
 | Импорт из `src.core.*` | `from src.core.config import settings` |
 | Импорт из `src.bus.*` | `from src.bus.interface import MessageBus` |
-| Импорт из собственного модуля | `from src.modules.auth.models import AuthAccount` (внутри auth) |
+| Импорт из собственного модуля | `from src.modules.auth.models import Auth` (внутри auth) |
 | Публикация событий через шину | `self.message_bus.publish(BusTopics.USER_REGISTERED, ...)` |
 | Подписка на события через шину | `@bus.subscribe(BusTopics.PROFILE_CREATED)` |
 | Использование `Protocol` для интерфейсов | `class UserCreator(Protocol)` |
@@ -30,7 +30,7 @@
 
 | Действие | Почему |
 |----------|--------|
-| Прямой импорт модели другого модуля | `from src.modules.auth.models import AuthAccount` из users — **нельзя** |
+| Прямой импорт модели другого модуля | `from src.modules.auth.models import Auth` из users — **нельзя** |
 | Прямой импорт сервиса другого модуля | `from src.modules.auth.service import AuthService` из users — **нельзя** |
 | Прямой импорт репозитория другого модуля | Жёсткая связанность, невозможно вынести модуль |
 | ForeignKey на таблицу другого модуля | Модули не могут жить в разных БД |
@@ -93,7 +93,7 @@ def get_auth_service(
 
 ```
 ❌ Плохо:
-auth_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("auth_account.id"))
+auth_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("auth.id"))
 
 ✅ Хорошо:
 auth_id: Mapped[uuid.UUID] = mapped_column(nullable=False, index=True)

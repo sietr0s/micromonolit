@@ -8,18 +8,16 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.base.filters import Filter
 from src.base.service import BaseService
-from src.core.clients import UsersHTTPClient
+from src.core.clients.users_client import UsersClient
 from src.core.exceptions import NotFoundError
+from src.modules.notifications.constants import NotificationChannel, NotificationStatus
 from src.modules.notifications.models import NotificationLog, NotificationTemplate
 from src.modules.notifications.providers.base import NotificationProvider
 from src.modules.notifications.repository import (
     NotificationLogRepository,
     NotificationTemplateRepository,
-)
-from src.modules.notifications.schemas.api import (
-    TemplateCreate,
-    TemplateUpdate,
 )
 from src.modules.notifications.template_engine import find_template, render
 
@@ -40,12 +38,11 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         super().__init__(template_repo)
         self.log_repo = log_repo
         self.provider = provider
-        self._users_client = UsersHTTPClient()
 
     # --- Шаблоны ---
 
     async def create_template(
-        self, session: AsyncSession, data: TemplateCreate
+        self, session: AsyncSession, data: dict
     ) -> NotificationTemplate:
         """Создать шаблон уведомления."""
         return await self.repository.create(session, data)
@@ -60,16 +57,17 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         return template
 
     async def get_templates(
-        self, session: AsyncSession, skip: int = 0, limit: int = 100
+        self, session: AsyncSession, skip: int = 0, limit: int = 100,
+        filters: list[Filter] | None = None,
     ) -> list[NotificationTemplate]:
-        """Получить список шаблонов."""
-        return await self.repository.get_all(session, skip, limit)
+        """Получить список шаблонов с фильтрацией."""
+        return await self.repository.get_list(session, filters, skip, limit)
 
     async def update_template(
         self,
         session: AsyncSession,
         template_id: uuid.UUID,
-        data: TemplateUpdate,
+        data: dict,
     ) -> NotificationTemplate:
         """Обновить шаблон."""
         template = await self.get_template(session, template_id)
@@ -85,10 +83,11 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
     # --- История ---
 
     async def get_history(
-        self, session: AsyncSession, skip: int = 0, limit: int = 50
+        self, session: AsyncSession, skip: int = 0, limit: int = 50,
+        filters: list[Filter] | None = None,
     ) -> list[NotificationLog]:
-        """Получить историю уведомлений (для администраторов)."""
-        return await self.log_repo.get_all(session, skip, limit)
+        """Получить историю уведомлений с фильтрацией (для администраторов)."""
+        return await self.log_repo.get_list(session, filters, skip, limit)
 
     # --- Отправка ---
 
@@ -112,8 +111,9 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         Если recipient=None и channel="email", резолвим email по auth_id.
         """
         # Резолвим recipient если не указан и канал email
-        if recipient is None and channel == "email":
-            recipient = await self._users_client.resolve_user_by_auth_id(auth_id)
+        if recipient is None and channel == NotificationChannel.EMAIL:
+            client = UsersClient()
+            recipient = await client.resolve_email_by_auth_id(auth_id)
             if recipient is None:
                 # Не удалось резолвить email — создаём лог с ошибкой
                 log = await self.log_repo.create(session, {
@@ -123,7 +123,7 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
                     "recipient": None,
                     "subject": template_name,
                     "body": str(body),
-                    "status": "failed",
+                    "status": NotificationStatus.FAILED,
                     "error_message": "Не удалось получить email получателя",
                 })
                 return log
@@ -147,12 +147,12 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
             subject = template_name
 
         # Отправляем через провайдер
-        status = "sent"
+        status = NotificationStatus.SENT
         error_message = None
         try:
             await self.provider.send(recipient, subject, rendered_body)
         except Exception as e:
-            status = "failed"
+            status = NotificationStatus.FAILED
             error_message = str(e)
 
         # Сохраняем в лог

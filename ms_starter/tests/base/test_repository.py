@@ -24,21 +24,24 @@ class TestBaseRepository:
     async def test_create(self, db_session: AsyncSession, repo: AuthRepository):
         """Создание сущности через словарь."""
         account = await repo.create(db_session, {
-            "email": "create@test.com",
+            "identifier": "create@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
         assert account.id is not None
-        assert account.email == "create@test.com"
+        assert account.identifier == "create@test.com"
+        assert account.identifier_type == "email"
         assert account.created_at is not None
 
     async def test_create_from_pydantic(self, db_session: AsyncSession, repo: AuthRepository):
         """Создание сущности через Pydantic-модель."""
-        from src.modules.users.schemas.api import UserCreate
+        from src.modules.users.schemas.public import UserCreate
 
         # Сначала создаём AuthAccount для ForeignKey
         auth_repo = AuthRepository()
         auth_account = await auth_repo.create(db_session, {
-            "email": "pydantic_fk@test.com",
+            "identifier": "pydantic_fk@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
 
@@ -54,12 +57,13 @@ class TestBaseRepository:
     async def test_get_by_id(self, db_session: AsyncSession, repo: AuthRepository):
         """Получение сущности по ID."""
         account = await repo.create(db_session, {
-            "email": "getbyid@test.com",
+            "identifier": "getbyid@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
         found = await repo.get_by_id(db_session, account.id)
         assert found is not None
-        assert found.email == "getbyid@test.com"
+        assert found.identifier == "getbyid@test.com"
 
     async def test_get_by_id_not_found(self, db_session: AsyncSession, repo: AuthRepository):
         """Возврат None при поиске несуществующего ID."""
@@ -70,7 +74,8 @@ class TestBaseRepository:
         """Получение списка сущностей с пагинацией."""
         for i in range(5):
             await repo.create(db_session, {
-                "email": f"all{i}@test.com",
+                "identifier": f"all{i}@test.com",
+                "identifier_type": "email",
                 "hashed_password": "hashed",
             })
         results = await repo.get_all(db_session, skip=0, limit=3)
@@ -79,19 +84,21 @@ class TestBaseRepository:
     async def test_update(self, db_session: AsyncSession, repo: AuthRepository):
         """Обновление полей сущности."""
         account = await repo.create(db_session, {
-            "email": "update@test.com",
+            "identifier": "update@test.com",
+            "identifier_type": "email",
             "hashed_password": "old_hash",
         })
         updated = await repo.update(db_session, account, {
             "hashed_password": "new_hash",
         })
         assert updated.hashed_password == "new_hash"
-        assert updated.email == "update@test.com"  # Неизменённое поле
+        assert updated.identifier == "update@test.com"  # Неизменённое поле
 
     async def test_delete(self, db_session: AsyncSession, repo: AuthRepository):
         """Удаление сущности."""
         account = await repo.create(db_session, {
-            "email": "delete@test.com",
+            "identifier": "delete@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
         await repo.delete(db_session, account)

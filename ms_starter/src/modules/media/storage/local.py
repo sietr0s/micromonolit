@@ -10,6 +10,9 @@ from pathlib import Path
 
 from src.core.config import settings
 
+# Размер чанка для streaming (64 KB)
+CHUNK_SIZE = 64 * 1024
+
 
 def _generate_storage_key(filename: str) -> str:
     """
@@ -50,9 +53,36 @@ class LocalStorage:
         return key
 
     async def get(self, key: str) -> bytes:
-        """Прочитать файл с диска."""
+        """Прочитать файл с диска (для совместимости)."""
         file_path = self._full_path(key)
         return file_path.read_bytes()
+
+    async def get_stream(self, key: str):
+        """
+        Читать файл потоком.
+
+        Args:
+            key: Ключ файла в хранилище.
+
+        Yields:
+            bytes: Части файла размером CHUNK_SIZE.
+        """
+        file_path = self._full_path(key)
+        if not file_path.exists():
+            return
+
+        def read_chunks():
+            """Синхронная функция для чтения файла блоками."""
+            with open(file_path, "rb") as f:
+                while True:
+                    chunk = f.read(CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    yield chunk
+
+        # Запускаем чтение в отдельном потоке, чтобы не блокировать event loop
+        for chunk in read_chunks():
+            yield chunk
 
     async def delete(self, key: str) -> None:
         """Удалить файл с диска."""

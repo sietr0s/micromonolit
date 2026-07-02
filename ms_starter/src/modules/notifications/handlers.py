@@ -8,36 +8,20 @@
 import logging
 import uuid
 
-import httpx
-
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
-from src.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 
 async def _resolve_email(auth_id: uuid.UUID) -> str | None:
     """
-    Резолвит email по auth_id через внутренний роут users.
-
-    GET /internal/users/?filters=auth_id+eq+...
-    Доступ ограничен network-level.
+    Резолвит email по auth_id через новый клиент UsersClient.
     """
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.get(
-                f"http://localhost:{settings.PORT}/internal/users/",
-                params={"filters": f"auth_id+eq+{auth_id}"},
-                timeout=5.0,
-            )
-            if response.status_code == 200:
-                users = response.json()
-                if users and len(users) > 0:
-                    return users[0].get("email")
-    except Exception:
-        logger.exception("Ошибка резолва email для auth_id=%s", auth_id)
-    return None
+    from src.core.clients import UsersClient
+
+    client = UsersClient()
+    return await client.resolve_email_by_auth_id(auth_id)
 
 
 def register_handlers(
@@ -62,11 +46,7 @@ def register_handlers(
             logger.warning("Неполные данные для уведомления: %s", message)
             return
 
-        try:
-            auth_id = uuid.UUID(auth_id_str)
-        except ValueError:
-            logger.warning("Некорректный auth_id: %s", auth_id_str)
-            return
+        auth_id = uuid.UUID(auth_id_str)
 
         # Резолвим email
         email = await _resolve_email(auth_id)
@@ -76,18 +56,11 @@ def register_handlers(
 
         # Получаем сервис и отправляем
         session, service = await notification_service_factory()
-        try:
-            await service.send_notification(
-                session=session,
-                auth_id=auth_id,
-                template_name=template_name,
-                channel=channel,
-                body=body,
-                recipient=email,
-            )
-        except Exception:
-            logger.exception(
-                "Ошибка отправки уведомления: auth_id=%s, template=%s",
-                auth_id,
-                template_name,
-            )
+        await service.send_notification(
+            session=session,
+            auth_id=auth_id,
+            template_name=template_name,
+            channel=channel,
+            body=body,
+            recipient=email,
+        )

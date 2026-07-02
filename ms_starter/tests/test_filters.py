@@ -49,8 +49,8 @@ class TestApplyFilters:
 
     @pytest.fixture
     def model_class(self):
-        from src.modules.auth.models import AuthAccount
-        return AuthAccount
+        from src.modules.auth.models import Auth
+        return Auth
 
     def test_eq_filter(self, model_class):
         from sqlalchemy import select

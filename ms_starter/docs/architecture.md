@@ -61,18 +61,20 @@ src/
 │
 ├── modules/                     # Бизнес-модули
 │   ├── auth/                    # Модуль авторизации
-│   │   ├── models.py            # AuthAccount (email, hashed_password)
-│   │   ├── schemas/api.py       # RegisterRequest, LoginRequest, TokenResponse
+│   │   ├── models.py            # Auth (identifier, hashed_password, role)
+│   │   ├── schemas/public/auth.py       # TokenResponse
+│   │   ├── schemas/internal/auth.py     # AuthCreate, AuthRead, AuthUpdate
 │   │   ├── schemas/events.py    # UserRegistered, UserLoggedIn
-│   │   ├── repository.py        # AuthRepository (+ get_by_email)
+│   │   ├── repository.py        # AuthRepository (+ get_by_identifier)
 │   │   ├── service.py           # AuthService (register, login)
 │   │   └── router.py            # POST /auth/register, POST /auth/login
 │   │
 │   └── users/                   # Модуль пользователей
-│       ├── models.py            # UserProfile (auth_id, first_name, last_name, avatar_url, bio)
-│       ├── schemas/api.py       # UserCreate, UserRead, UserUpdate
+│       ├── models.py            # User (auth_id, first_name, last_name, avatar_url, bio), Telegram
+│       ├── schemas/public/user.py       # UserCreate, UserRead, UserUpdate
+│       ├── schemas/internal/user.py     # UserCreate, UserRead, UserUpdate
 │       ├── schemas/events.py    # ProfileCreated, ProfileUpdated, ProfileDeleted
-│       ├── repository.py        # UserRepository (+ get_by_auth_id)
+│       ├── repository.py        # UserRepository (+ get_by_auth_id), TelegramRepository
 │       ├── service.py           # UserService (create, get, update, delete)
 │       ├── handlers.py          # Обработчики событий из шины
 │       └── router.py            # POST /users/, GET /users/me, PATCH /users/me, DELETE /users/me
@@ -156,7 +158,7 @@ TelegramClientManager (singleton)
 
 ## Роли пользователей
 
-Модель `AuthAccount` содержит поле `role` (`user` / `admin`). Роль записывается в JWT и проверяется через зависимости:
+Модель `Auth` содержит поле `role` (`user` / `admin`). Роль записывается в JWT и проверяется через зависимости:
 
 | Зависимость | Описание |
 |-------------|----------|

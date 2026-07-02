@@ -18,19 +18,21 @@ class TestBaseService:
     ):
         """Сервис проксирует get_by_id к репозиторию."""
         account = await auth_service.create(db_session, {
-            "email": "svc@test.com",
+            "identifier": "svc@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
         found = await auth_service.get_by_id(db_session, account.id)
         assert found is not None
-        assert found.email == "svc@test.com"
+        assert found.identifier == "svc@test.com"
 
     async def test_get_all(
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Сервис проксирует get_all к репозиторию."""
         await auth_service.create(db_session, {
-            "email": "svc1@test.com",
+            "identifier": "svc1@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
         results = await auth_service.get_all(db_session)
@@ -41,17 +43,19 @@ class TestBaseService:
     ):
         """Сервис проксирует create к репозиторию."""
         account = await auth_service.create(db_session, {
-            "email": "svc_create@test.com",
+            "identifier": "svc_create@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
-        assert account.email == "svc_create@test.com"
+        assert account.identifier == "svc_create@test.com"
 
     async def test_update(
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Сервис проксирует update к репозиторию."""
         account = await auth_service.create(db_session, {
-            "email": "svc_upd@test.com",
+            "identifier": "svc_upd@test.com",
+            "identifier_type": "email",
             "hashed_password": "old",
         })
         updated = await auth_service.update(db_session, account, {
@@ -64,7 +68,8 @@ class TestBaseService:
     ):
         """Сервис проксирует delete к репозиторию."""
         account = await auth_service.create(db_session, {
-            "email": "svc_del@test.com",
+            "identifier": "svc_del@test.com",
+            "identifier_type": "email",
             "hashed_password": "hashed",
         })
         await auth_service.delete(db_session, account)

@@ -1,9 +1,9 @@
-from src.core.clients.base import BaseHTTPClient
-from src.core.clients.media_client import MediaHTTPClient
-from src.core.clients.users_client import UsersHTTPClient
+"""
+Клиенты для межмодульного взаимодействия.
 
-__all__ = [
-    "BaseHTTPClient",
-    "UsersHTTPClient",
-    "MediaHTTPClient",
-]
+Используют прямой вызов сервисов через DI вместо HTTP-запросов.
+"""
+
+from src.core.clients.base import BaseHTTPClient
+
+__all__ = ["BaseHTTPClient"]

@@ -1,7 +1,7 @@
 """
 Модель учётной записи авторизации.
 
-AuthAccount — отдельная модель от UserProfile.
+Auth — отдельная модель от User.
 Это разделение позволяет модулю auth работать независимо:
 при выносе в микросервис auth не нужен доступ к данным профиля.
 """
@@ -14,25 +14,29 @@ from sqlalchemy.orm import Mapped, mapped_column
 from src.base.model import BaseModel
 
 
-class AuthAccount(BaseModel):
+class Auth(BaseModel):
     """
     Учётная запись авторизации.
 
-    Хранит email, хэш пароля и роль (user/admin) — минимум данных,
-    необходимый для аутентификации и авторизации.
+    Хранит identifier (email или phone), хэш пароля и роль (user/admin).
+    Поддерживает аутентификацию по email ИЛИ phone через единое поле identifier.
     Данные профиля (имя, аватар и т.д.) — в модуле users.
     """
 
-    __tablename__ = "auth_account"
+    __tablename__ = "auth"
 
     id: Mapped[uuid.UUID] = mapped_column(
         primary_key=True,
         default=uuid.uuid4,
     )
-    email: Mapped[str] = mapped_column(
+    identifier: Mapped[str] = mapped_column(
         String(255),
         unique=True,
         index=True,
+        nullable=False,
+    )
+    identifier_type: Mapped[str] = mapped_column(
+        String(10),
         nullable=False,
     )
     hashed_password: Mapped[str] = mapped_column(

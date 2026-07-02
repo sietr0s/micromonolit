@@ -16,16 +16,25 @@ class TestBaseEvent:
     def test_user_registered_to_bus_dict(self):
         """UserRegistered корректно сериализуется через to_bus_dict."""
         auth_id = uuid.uuid4()
-        event = UserRegistered(auth_id=auth_id, email="test@test.com")
+        event = UserRegistered(
+            auth_id=auth_id,
+            identifier="test@test.com",
+            identifier_type="email",
+        )
         data = event.to_bus_dict()
 
         assert data["event_name"] == "user.registered"
         assert data["auth_id"] == str(auth_id)
-        assert data["email"] == "test@test.com"
+        assert data["identifier"] == "test@test.com"
+        assert data["identifier_type"] == "email"
         assert "timestamp" in data
 
     def test_user_logged_in_to_bus_dict(self):
-        event = UserLoggedIn(auth_id=uuid.uuid4(), email="a@b.com")
+        event = UserLoggedIn(
+            auth_id=uuid.uuid4(),
+            identifier="a@b.com",
+            identifier_type="email",
+        )
         data = event.to_bus_dict()
         assert data["event_name"] == "user.logged_in"
 

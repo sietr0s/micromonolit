@@ -23,9 +23,10 @@ from src.bus.in_memory.producer import InMemoryProducer
 from src.bus.interface import MessageBus
 from src.core.security import create_access_token
 from src.main import app
-from src.modules.auth.models import AuthAccount
+from src.modules.auth.models import Auth
 from src.modules.auth.repository import AuthRepository
 from src.modules.auth.service import AuthService
+from src.modules.telegram_clients.repository import TelegramAccountRepository
 from src.modules.users.repository import UserRepository
 from src.modules.users.service import UserService
 
@@ -90,8 +91,21 @@ def user_repository() -> UserRepository:
 
 
 @pytest_asyncio.fixture
-def user_service(user_repository: UserRepository, message_bus: MessageBus) -> UserService:
-    return UserService(repository=user_repository, message_bus=message_bus)
+def telegram_repository() -> TelegramAccountRepository:
+    return TelegramAccountRepository()
+
+
+@pytest_asyncio.fixture
+def user_service(
+    user_repository: UserRepository,
+    telegram_repository: TelegramAccountRepository,
+    message_bus: MessageBus,
+) -> UserService:
+    return UserService(
+        repository=user_repository,
+        telegram_repository=telegram_repository,
+        message_bus=message_bus,
+    )
 
 
 @pytest_asyncio.fixture
@@ -107,20 +121,21 @@ def admin_token() -> str:
 
 
 @pytest_asyncio.fixture
-async def auth_account(db_session: AsyncSession) -> AuthAccount:
+async def auth_account(db_session: AsyncSession) -> Auth:
     """Создаёт тестовую учётную запись в БД."""
     from src.core.security import hash_password
 
     repo = AuthRepository()
     account = await repo.create(db_session, {
-        "email": "test@example.com",
+        "identifier": "test@example.com",
+        "identifier_type": "email",
         "hashed_password": hash_password("testpassword"),
     })
     return account
 
 
 @pytest_asyncio.fixture
-async def auth_token_for_account(auth_account: AuthAccount) -> str:
+async def auth_token_for_account(auth_account: Auth) -> str:
     """JWT-токен для конкретной учётной записи."""
     return create_access_token(str(auth_account.id), auth_account.role)
 

@@ -17,8 +17,8 @@ from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
 from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.users.constants import ERROR_MESSAGES
+from src.modules.users.models import Telegram, User
 from src.modules.users.repository import TelegramRepository, UserRepository
-from src.modules.users.schemas.api import TelegramCreate, UserCreate, UserUpdate
 from src.modules.users.schemas.events import ProfileCreated, ProfileDeleted, ProfileUpdated
 
 
@@ -44,7 +44,7 @@ class UserService(BaseService[UserRepository]):
         self,
         session: AsyncSession,
         auth_id: uuid.UUID,
-        data: UserCreate,
+        data: dict,
     ) -> None:
         """
         Создать профиль пользователя.
@@ -57,9 +57,8 @@ class UserService(BaseService[UserRepository]):
             raise ConflictError(detail=ERROR_MESSAGES["profile_already_exists"])
 
         # Объединяем auth_id из токена с данными из схемы
-        values = data.model_dump(exclude_unset=True)
-        values["auth_id"] = auth_id
-        profile = await self.repository.create(session, values)
+        data["auth_id"] = auth_id
+        profile = await self.repository.create(session, data)
 
         # Публикуем событие о создании профиля
         event = ProfileCreated(auth_id=auth_id, profile_id=profile.id)
@@ -78,7 +77,7 @@ class UserService(BaseService[UserRepository]):
         self,
         session: AsyncSession,
         auth_id: uuid.UUID,
-        data: UserUpdate,
+        data: dict,
     ):
         """
         Обновить профиль пользователя.
@@ -89,10 +88,9 @@ class UserService(BaseService[UserRepository]):
         profile = await self.get_profile(session, auth_id)
 
         # Определяем изменённые поля до обновления
-        update_data = data.model_dump(exclude_unset=True)
         fields_updated = [
-            field for field in update_data
-            if getattr(profile, field, None) != update_data[field]
+            field for field in data
+            if getattr(profile, field, None) != data[field]
         ]
 
         profile = await self.repository.update(session, profile, data)
@@ -133,47 +131,36 @@ class UserService(BaseService[UserRepository]):
     async def create_telegram_profile(
         self,
         session: AsyncSession,
-        auth_id: uuid.UUID,
-        telegram_id: str,
-        telegram_username: str | None = None,
-        telegram_first_name: str | None = None,
-        telegram_last_name: str | None = None,
+        profile_id: uuid.UUID,
+        data: dict,
     ) -> Telegram:
         """
-        Создать Telegram-профиль и связать с UserProfile.
+        Создать Telegram-профиль и связать с User.
 
         Args:
-            session:сессия БД
-            auth_id: ID профиля пользователя
-            telegram_id: уникальный ID из Telegram
-            telegram_username: @username (опционально)
-            telegram_first_name: имя (опционально)
-            telegram_last_name: фамилия (опционально)
+            session: сессия БД
+            profile_id: ID профиля пользователя
+            data: данные Telegram-профиля (telegram_id, telegram_username, ...)
 
         Returns:
             Созданный Telegram-аккаунт
 
         Raises:
             ConflictError: если telegram_id уже зарегистрирован
-            NotFoundError: если UserProfile не найден
+            NotFoundError: если User не найден
         """
         # Проверить, есть ли уже Telegram
-        existing = await self.telegram_repository.get_by_telegram_id(session, telegram_id)
+        existing = await self.telegram_repository.get_by_telegram_id(session, data["telegram_id"])
         if existing:
             raise ConflictError(detail="Telegram-аккаунт уже привязан")
 
-        # Создать Telegram
-        telegram = await self.telegram_repository.create(session, {
-            "telegram_id": telegram_id,
-            "telegram_username": telegram_username,
-            "telegram_first_name": telegram_first_name,
-            "telegram_last_name": telegram_last_name,
-        })
-
-        # Найти UserProfile
-        profile = await self.repository.get_by_auth_id(session, auth_id)
+        # Найти User по profile_id
+        profile = await self.repository.get_by_id(session, profile_id)
         if not profile:
             raise NotFoundError(detail="Профиль пользователя не найден")
+
+        # Создать Telegram
+        telegram = await self.telegram_repository.create(session, data)
 
         # Связать через foreign key
         profile.telegram_id = telegram.id
@@ -186,22 +173,42 @@ class UserService(BaseService[UserRepository]):
         self,
         session: AsyncSession,
         auth_id: uuid.UUID,
-    ) -> tuple[UserProfile | None, Telegram | None]:
+    ) -> tuple[User | None, Telegram | None]:
         """
         Получить профиль с подгруженным Telegram.
 
         Returns:
-            Кортеж (UserProfile, Telegram | None)
+            Кортеж (User, Telegram | None)
         """
+        from sqlalchemy import select
         from sqlalchemy.orm import selectinload
 
         stmt = (
-            select(UserProfile)
-            .options(selectinload(UserProfile.telegram))
-            .where(UserProfile.auth_id == auth_id)
+            select(User)
+            .options(selectinload(User.telegram))
+            .where(User.auth_id == auth_id)
         )
         result = await session.execute(stmt)
         profile = result.scalar_one_or_none()
 
         telegram = profile.telegram if profile else None
         return profile, telegram
+
+    async def get_telegram_by_auth_id(
+        self,
+        session: AsyncSession,
+        auth_id: uuid.UUID,
+    ):
+        """Получить Telegram профиль текущего пользователя."""
+        from sqlalchemy import select
+        from sqlalchemy.orm import selectinload
+
+        stmt = (
+            select(User)
+            .options(selectinload(User.telegram))
+            .where(User.auth_id == auth_id)
+        )
+        result = await session.execute(stmt)
+        profile = result.scalar_one_or_none()
+
+        return profile.telegram if profile else None

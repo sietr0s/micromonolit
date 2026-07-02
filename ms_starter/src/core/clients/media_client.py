@@ -1,11 +1,26 @@
-import logging
+"""
+Клиент для прямого вызова сервиса медиа-файлов.
 
-from src.core.clients.base import BaseHTTPClient
+Использует DI для получения сервиса и вызывает методы напрямую,
+без HTTP-запросов. Для межмодульного взаимодействия в модульном монолите.
+"""
+
+import logging
+import uuid
+
+from src.core.database import get_session
 
 logger = logging.getLogger(__name__)
 
 
-class MediaHTTPClient(BaseHTTPClient):
+class MediaClient:
+    """
+    Клиент для вызова методов MediaService напрямую.
+
+    Получает сервис через фабрику зависимостей FastAPI.
+    Session создаётся и закрывается внутри каждого метода.
+    """
+
     async def upload_media_to_storage(
         self,
         file_bytes: bytes,
@@ -13,32 +28,77 @@ class MediaHTTPClient(BaseHTTPClient):
         content_type: str,
         is_public: bool = False,
     ) -> str | None:
-        files = {"file": (filename, file_bytes, content_type)}
-        data = {"is_public": str(is_public).lower()}
+        """
+        Загрузить файл в хранилище через прямой вызов сервиса.
 
-        response = await self.post(
-            "/media/",
-            files=files,
-            data=data,
-        )
+        Args:
+            file_bytes: Бинарные данные файла.
+            filename: Имя файла.
+            content_type: MIME-тип файла.
+            is_public: Публичный ли файл.
 
-        if response and response.status_code == 201:
-            return response.json()["id"]
+        Returns:
+            ID загруженного файла или None при ошибке.
+        """
+        from src.core.dependencies import get_media_service
 
-        if response:
-            logger.error(
-                "Ошибка загрузки медиа в storage: %d %s",
-                response.status_code,
-                response.text[:200],
+        try:
+            service = get_media_service()
+            async for session in get_session():
+                stored_file = await service.upload(
+                    session,
+                    filename=filename,
+                    data=file_bytes,
+                    content_type=content_type,
+                    is_public=is_public,
+                )
+                return str(stored_file.id)
+        except Exception:
+            logger.exception(
+                "Ошибка загрузки медиа в storage: %s", filename
             )
-        return None
+            return None
 
     async def get_media_file(self, file_id: str) -> bytes | None:
-        response = await self.get(f"/media/{file_id}/download")
-        if response and response.status_code == 200:
-            return response.content
-        return None
+        """
+        Скачать файл по ID через прямой вызов сервиса.
+
+        Args:
+            file_id: Идентификатор файла.
+
+        Returns:
+            Бинарные данные файла или None при ошибке.
+        """
+        from src.core.dependencies import get_media_service
+
+        try:
+            service = get_media_service()
+            file_uuid = uuid.UUID(file_id)
+            async for session in get_session():
+                _, data = await service.download(session, file_uuid)
+                return data
+        except Exception:
+            logger.exception("Ошибка при скачивании файла: %s", file_id)
+            return None
 
     async def delete_media_file(self, file_id: str) -> bool:
-        response = await self.delete(f"/media/{file_id}")
-        return bool(response and response.status_code == 204)
+        """
+        Удалить файл по ID через прямой вызов сервиса.
+
+        Args:
+            file_id: Идентификатор файла.
+
+        Returns:
+            True если успешно удалён, False при ошибке.
+        """
+        from src.core.dependencies import get_media_service
+
+        try:
+            service = get_media_service()
+            file_uuid = uuid.UUID(file_id)
+            async for session in get_session():
+                await service.delete(session, file_uuid)
+                return True
+        except Exception:
+            logger.exception("Ошибка при удалении файла: %s", file_id)
+            return False

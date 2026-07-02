@@ -15,21 +15,50 @@
 
 Регистрация нового пользователя. Создаёт учётную запись авторизации и возвращает JWT-токен.
 
+Поддерживает регистрацию по **email**, **телефону** ИЛИ **telegram username**.
+
 Профиль пользователя создаётся **отдельным запросом** `POST /users/`.
 
 **Тело запроса:**
 
 ```json
 {
-  "email": "user@example.com",
+  "identifier": "user@example.com",
+  "identifier_type": "email",
+  "password": "securepassword"
+}
+```
+
+Или для телефона:
+
+```json
+{
+  "identifier": "+79001234567",
+  "identifier_type": "phone",
+  "password": "securepassword"
+}
+```
+
+Или для telegram:
+
+```json
+{
+  "identifier": "@username",
+  "identifier_type": "telegram",
   "password": "securepassword"
 }
 ```
 
 | Поле | Тип | Валидация |
 |------|-----|-----------|
-| email | EmailStr | Обязательное, уникальное |
+| identifier | str | Обязательное, уникальное. Email, телефон или telegram username |
+| identifier_type | Literal["email", "phone", "telegram"] | Обязательное. Тип идентификатора |
 | password | str | Минимум 8 символов |
+
+**Валидация identifier:**
+- **email**: Должен содержать `@` и точку после `@`
+- **phone**: Должен начинаться с `+` или `8`, после префикса — только цифры (формат E.164: `+79001234567` или `89001234567`)
+- **telegram**: 5-32 символа, буквы, цифры, подчеркивание. Может начинаться с `@`. Не может начинаться с цифры (например, `@validuser`, `user_name123`)
 
 **Ответ 201:**
 
@@ -44,26 +73,45 @@
 
 | Статус | Описание |
 |--------|----------|
-| 409 | Пользователь с таким email уже существует |
+| 409 | Пользователь с таким identifier уже существует |
+| 422 | Неверный формат identifier (валидация Pydantic) |
 
 ---
 
 ### POST /auth/login
 
-Авторизация пользователя. Проверяет email/пароль и возвращает JWT-токен.
+Авторизация пользователя. Проверяет identifier (email, телефон или telegram username) и пароль, возвращает JWT-токен.
 
 **Тело запроса:**
 
 ```json
 {
-  "email": "user@example.com",
+  "identifier": "user@example.com",
+  "password": "securepassword"
+}
+```
+
+Или для телефона:
+
+```json
+{
+  "identifier": "+79001234567",
+  "password": "securepassword"
+}
+```
+
+Или для telegram:
+
+```json
+{
+  "identifier": "@username",
   "password": "securepassword"
 }
 ```
 
 | Поле | Тип | Валидация |
 |------|-----|-----------|
-| email | EmailStr | Обязательное |
+| identifier | str | Обязательное. Email, телефон или telegram username |
 | password | str | Обязательное |
 
 **Ответ 200:**
@@ -79,7 +127,8 @@
 
 | Статус | Описание |
 |--------|----------|
-| 401 | Неверный email или пароль |
+| 401 | Неверный идентификатор или пароль |
+| 422 | Неверный формат identifier (валидация Pydantic) |
 
 ---
 
@@ -635,24 +684,26 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ### GET /media/{file_id}
 
-Скачать файл. Доступен только для файлов с `is_public=true`.
+Получить метаданные файла.
 
-**Ответ 200:** Файл (application/octet-stream или оригинальный content_type)
+**Ответ 200:** FileRead
 
 **Ошибки:**
 
 | Статус | Описание |
 |--------|----------|
-| 403 | Файл не публичный |
-| 404 | Файл не найден |
+| 404 | Файл не найден или не публичный |
 
 ---
 
 ### GET /media/{file_id}/download
 
-Альтернативный эндпоинт для скачивания (с Content-Disposition: attachment).
+Скачать файл (потоком). Доступен только для файлов с `is_public=true`.
 
-**Ответ 200:** Файл с заголовком `Content-Disposition: attachment`
+**Ответ 200:** Файл (потоковая передача)
+
+- `Content-Type`: оригинальный content_type файла
+- `Content-Disposition`: attachment; filename="..."
 
 **Ошибки:**
 
@@ -709,9 +760,12 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ### GET /internal/media/{file_id}/download
 
-Скачать файл (без проверки is_public).
+Скачать файл (потоком, без проверки is_public).
 
-**Ответ 200:** Файл
+**Ответ 200:** Файл (потоковая передача)
+
+- `Content-Type`: оригинальный content_type файла
+- `Content-Disposition`: attachment; filename="..."
 
 ---
 
@@ -720,3 +774,224 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 Удалить файл (без проверки авторизации).
 
 **Ответ 204:** Пустое тело.
+
+---
+
+## HTTP-клиенты для межмодульного взаимодействия
+
+Для синхронного межмодульного взаимодействия используются HTTP-клиенты, вынесенные в `src/core/clients/`. Это устраняет дублирование кода и обеспечивает единую точку расширения.
+
+### Расположение
+
+```
+src/core/clients/
+├── __init__.py
+├── base.py              # BaseHTTPClient — базовый класс
+├── users_client.py      # UsersHTTPClient
+└── media_client.py      # MediaHTTPClient
+```
+
+### Базовый класс: `BaseHTTPClient`
+
+**Расположение:** `src/core/clients/base.py`
+
+Базовый класс для всех HTTP-клиентов. Обеспечивает:
+- Автоматическое использование `INTERNAL_API_BASE_URL` из настроек
+- Таймаут по умолчанию (10 секунд)
+- Обработку ошибок с логированием
+- Базовые методы: `get()`, `post()`, `delete()`
+
+**Инициализация:**
+```python
+client = BaseHTTPClient(base_url="http://localhost:8000/internal", timeout=30.0)
+```
+
+**Методы:**
+- `get(path, **kwargs) -> httpx.Response | None`
+- `post(path, **kwargs) -> httpx.Response | None`
+- `delete(path, **kwargs) -> httpx.Response | None`
+
+**Пример использования:**
+```python
+from src.core.clients.base import BaseHTTPClient
+
+client = BaseHTTPClient()
+response = await client.get("/users/", params={"filters": "auth_id+eq+uuid"})
+```
+
+---
+
+### `UsersHTTPClient`
+
+**Расположение:** `src/core/clients/users_client.py`
+
+Клиент для взаимодействия с модулем `users`.
+
+**Методы:**
+
+#### `resolve_user_by_auth_id(auth_id: UUID) -> str | None`
+
+Резолвит email пользователя по `auth_id`.
+
+**Параметры:**
+- `auth_id` — UUID учётной записи пользователя
+
+**Возвращает:**
+- Email пользователя (если найден)
+- `None` (если не найден или ошибка)
+
+**Внутренний запрос:**
+```
+GET /internal/users/?filters=auth_id+eq+{auth_id}
+```
+
+**Пример:**
+```python
+from src.core.clients import UsersHTTPClient
+import uuid
+
+users_client = UsersHTTPClient()
+auth_id = uuid.UUID("550e8400-e29b-41d4-a716-446655440000")
+email = await users_client.resolve_user_by_auth_id(auth_id)
+
+if email:
+    print(f"Email пользователя: {email}")
+else:
+    print("Пользователь не найден")
+```
+
+**Использование в модуле `notifications`:**
+```python
+from src.core.clients import UsersHTTPClient
+
+class NotificationService:
+    def __init__(self):
+        self.users_client = UsersHTTPClient()
+    
+    async def send_notification(self, auth_id: uuid.UUID, template_name: str, **kwargs):
+        # Резолвим email для отправки уведомления
+        email = await self.users_client.resolve_user_by_auth_id(auth_id)
+        if email:
+            await self.send_email(email, template_name, **kwargs)
+```
+
+---
+
+### `MediaHTTPClient`
+
+**Расположение:** `src/core/clients/media_client.py`
+
+Клиент для взаимодействия с модулем `media`.
+
+**Методы:**
+
+#### `upload_media_to_storage(file_bytes: bytes, filename: str, content_type: str, is_public: bool = False) -> str | None`
+
+Загружает файл в хранилище.
+
+**Параметры:**
+- `file_bytes` — бинарные данные файла
+- `filename` — оригинальное имя файла
+- `content_type` — MIME-тип (например, `image/png`)
+- `is_public` — публичный доступ (default: `False`)
+
+**Возвращает:**
+- `file_id` (UUID) при успехе
+- `None` при ошибке
+
+**Внутренний запрос:**
+```
+POST /internal/media/
+Content-Type: multipart/form-data
+```
+
+**Пример:**
+```python
+from src.core.clients import MediaHTTPClient
+
+media_client = MediaHTTPClient()
+
+with open("document.pdf", "rb") as f:
+    file_bytes = f.read()
+
+file_id = await media_client.upload_media_to_storage(
+    file_bytes=file_bytes,
+    filename="document.pdf",
+    content_type="application/pdf",
+    is_public=True,
+)
+
+if file_id:
+    print(f"Файл загружен: {file_id}")
+```
+
+#### `get_media_file(file_id: str) -> bytes | None`
+
+Скачивает файл по ID.
+
+**Параметры:**
+- `file_id` — UUID файла
+
+**Возвращает:**
+- Бинарные данные файла при успехе
+- `None` при ошибке
+
+**Внутренний запрос:**
+```
+GET /internal/media/{file_id}/download
+```
+
+**Пример:**
+```python
+file_data = await media_client.get_media_file("550e8400-e29b-41d4-a716-446655440000")
+if file_data:
+    with open("downloaded.pdf", "wb") as f:
+        f.write(file_data)
+```
+
+#### `delete_media_file(file_id: str) -> bool`
+
+Удаляет файл по ID.
+
+**Параметры:**
+- `file_id` — UUID файла
+
+**Возвращает:**
+- `True` при успехе
+- `False` при ошибке
+
+**Внутренний запрос:**
+```
+DELETE /internal/media/{file_id}
+```
+
+**Пример:**
+```python
+success = await media_client.delete_media_file("550e8400-e29b-41d4-a716-446655440000")
+if success:
+    print("Файл удалён")
+```
+
+---
+
+## Настройки
+
+HTTP-клиенты используют переменную окружения `INTERNAL_API_BASE_URL`:
+
+```env
+INTERNAL_API_BASE_URL=http://localhost:8000/internal
+```
+
+Для развёртывания в Kubernetes или Docker Compose измените на внутренний DNS:
+
+```env
+INTERNAL_API_BASE_URL=http://ms_starter_app:8000/internal
+```
+
+---
+
+## См. также
+
+- [Архитектура](architecture.md) — раздел "Общие HTTP-клиенты"
+- [Внутренние роуты](api.md#internal) — API для межмодульного взаимодействия
+- [Фильтрация](filters.md) — использование фильтров в запросах

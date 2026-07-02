@@ -5,7 +5,7 @@ StorageProvider — Protocol, который реализуют
 конкретные хранилища (LocalStorage, S3Storage).
 """
 
-from typing import Protocol
+from typing import AsyncGenerator, Protocol
 
 
 class StorageProvider(Protocol):
@@ -20,7 +20,16 @@ class StorageProvider(Protocol):
         ...
 
     async def get(self, key: str) -> bytes:
-        """Прочитать файл из хранилища."""
+        """Прочитать файл из хранилища (для совместимости)."""
+        ...
+
+    async def get_stream(self, key: str) -> AsyncGenerator[bytes, None]:
+        """
+        Читать файл потоком.
+
+        Yields:
+            bytes: Части файла (chunks).
+        """
         ...
 
     async def delete(self, key: str) -> None:

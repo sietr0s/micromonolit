@@ -16,7 +16,7 @@ from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.models import TelegramAccount
 from src.modules.telegram_clients.repository import TelegramAccountRepository
-from src.modules.telegram_clients.schemas.api import (
+from src.modules.telegram_clients.schemas.public import (
     CodeRequest,
     PasswordRequest,
 )
@@ -65,7 +65,8 @@ async def existing_auth_id(db_session: AsyncSession) -> uuid.UUID:
 
     repo = AuthRepository()
     account = await repo.create(db_session, {
-        "email": "tg_test@test.com",
+        "identifier": "tg_test@test.com",
+        "identifier_type": "email",
         "hashed_password": "hashed",
     })
     return account.id
@@ -78,7 +79,8 @@ async def other_auth_id(db_session: AsyncSession) -> uuid.UUID:
 
     repo = AuthRepository()
     account = await repo.create(db_session, {
-        "email": "other_tg@test.com",
+        "identifier": "other_tg@test.com",
+        "identifier_type": "email",
         "hashed_password": "hashed",
     })
     return account.id
@@ -307,7 +309,7 @@ class TestTelegramClientServiceAuth:
 
         data = CodeRequest(account_id=tg_account.id, code="12345")
         with pytest.raises(NotFoundError):
-            await service.verify_code(db_session, data, other_auth_id)
+            await service.verify_code(db_session, data.model_dump(), other_auth_id)
 
     async def test_verify_password_wrong_user(
         self,
@@ -325,7 +327,7 @@ class TestTelegramClientServiceAuth:
 
         data = PasswordRequest(account_id=tg_account.id, password="pass")
         with pytest.raises(NotFoundError):
-            await service.verify_password(db_session, data, other_auth_id)
+            await service.verify_password(db_session, data.model_dump(), other_auth_id)
 
     async def test_verify_code_connected_publishes_event(
         self,
@@ -356,7 +358,7 @@ class TestTelegramClientServiceAuth:
         )
 
         data = CodeRequest(account_id=tg_account.id, code="12345")
-        result = await service.verify_code(db_session, data, existing_auth_id)
+        result = await service.verify_code(db_session, data.model_dump(), existing_auth_id)
 
         assert result.status == "connected"
         assert len(published) == 1
@@ -379,7 +381,7 @@ class TestTelegramClientServiceAuth:
         )
 
         data = CodeRequest(account_id=tg_account.id, code="12345")
-        result = await service.verify_code(db_session, data, existing_auth_id)
+        result = await service.verify_code(db_session, data.model_dump(), existing_auth_id)
 
         assert result.status == "2fa_required"
 
@@ -411,7 +413,7 @@ class TestTelegramClientServiceAuth:
         )
 
         data = PasswordRequest(account_id=tg_account.id, password="cloudpass")
-        result = await service.verify_password(db_session, data, existing_auth_id)
+        result = await service.verify_password(db_session, data.model_dump(), existing_auth_id)
 
         assert result.status == "connected"
         assert len(published) == 1

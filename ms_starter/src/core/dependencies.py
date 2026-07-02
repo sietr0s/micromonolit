@@ -112,12 +112,18 @@ def get_user_repository() -> UserRepository:
     return UserRepository()
 
 
+def get_telegram_account_repository() -> TelegramAccountRepository:
+    """Фабрика репозитория Telegram-аккаунтов."""
+    return TelegramAccountRepository()
+
+
 def get_user_service(
     repo: UserRepository = Depends(get_user_repository),
     bus: MessageBus = Depends(get_message_bus),
+    telegram_repo: TelegramAccountRepository = Depends(get_telegram_account_repository),
 ) -> UserService:
-    """Фабрика сервиса пользователей с внедрением репозитория и шины."""
-    return UserService(repository=repo, message_bus=bus)
+    """Фабрика сервиса пользователей с внедрением репозитория, шины и Telegram репозитория."""
+    return UserService(repository=repo, message_bus=bus, telegram_repository=telegram_repo)
 
 
 def get_auth_repository() -> AuthRepository:
@@ -217,3 +223,32 @@ def get_media_service(
 ) -> MediaService:
     """Фабрика сервиса media."""
     return MediaService(repository=repo, storage=storage, message_bus=bus)
+
+
+# --- Клиенты для межмодульного взаимодействия (прямой вызов без HTTP) ---
+
+
+def get_users_client(
+    session: AsyncSession = Depends(get_db_session),
+):
+    """
+    Фабрика клиента пользователей для прямого вызова сервисов.
+
+    Используется другими модулями для вызова методов UserService без HTTP-запросов.
+    """
+    from src.core.clients.users_client import UsersClient
+
+    return UsersClient(session=session)
+
+
+def get_media_client(
+    session: AsyncSession = Depends(get_db_session),
+):
+    """
+    Фабрика клиента медиа для прямого вызова сервисов.
+
+    Используется другими модулями для вызова методов MediaService без HTTP-запросов.
+    """
+    from src.core.clients.media_client import MediaClient
+
+    return MediaClient(session=session)

@@ -9,15 +9,33 @@ Docker network / k8s NetworkPolicy.
 
 import uuid
 
-from fastapi import APIRouter, Depends, Form, UploadFile, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, Form, Query, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.base.filters import parse_filters
 from src.core.dependencies import get_db_session, get_media_service
-from src.modules.media.schemas.api import FileRead, FileUploadResponse
+from src.modules.media.schemas.media import FileRead, FileUploadResponse
 from src.modules.media.service import MediaService
 
 router = APIRouter()
+
+
+@router.get(
+    "/",
+    response_model=list[FileRead],
+    summary="[Internal] Список всех файлов",
+)
+async def list_files_internal(
+    filters: list[str] = Query(default_factory=list, description="field+operator+value"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    session: AsyncSession = Depends(get_db_session),
+    service: MediaService = Depends(get_media_service),
+) -> list[FileRead]:
+    """Получить список всех файлов с фильтрацией (internal)."""
+    parsed = parse_filters(filters)
+    return await service.get_user_files(session, skip, limit, parsed)
 
 
 @router.post(
@@ -67,10 +85,10 @@ async def download_file(
     session: AsyncSession = Depends(get_db_session),
     service: MediaService = Depends(get_media_service),
 ):
-    """Скачать любой файл (включая приватные)."""
-    stored_file, data = await service.download(session, file_id)
-    return Response(
-        content=data,
+    """Скачать любой файл (потоком, включая приватные)."""
+    stored_file, stream = await service.download_stream(session, file_id)
+    return StreamingResponse(
+        stream,
         media_type=stored_file.content_type,
         headers={
             "Content-Disposition": f'attachment; filename="{stored_file.filename}"'

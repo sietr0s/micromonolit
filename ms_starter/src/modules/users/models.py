@@ -1,21 +1,21 @@
 """
 Модель профиля пользователя.
 
-UserProfile отделён от AuthAccount — это ключевое решение
+User отделён от Auth — это ключевое решение
 для Modular Monolith. При выносе модуля users в отдельный
 микросервис, профиль полностью независим от авторизации.
 """
 
 import uuid
 
-from sqlalchemy import String, Text, ForeignKey
-from sqlalchemy.types import Uuid
+from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import Uuid
 
 from src.base.model import BaseModel
 
 
-class UserProfile(BaseModel):
+class User(BaseModel):
     """
     Профиль пользователя.
 
@@ -25,13 +25,13 @@ class UserProfile(BaseModel):
     пользователя из сервиса авторизации.
     """
 
-    __tablename__ = "user_profile"
+    __tablename__ = "user"
 
     id: Mapped[uuid.UUID] = mapped_column(
         primary_key=True,
         default=uuid.uuid4,
     )
-    # Обычный UUID — без ForeignKey к auth_account.
+    # Обычный UUID — без ForeignKey к auth.
     # Модули изолированы: каждый может работать в отдельной БД.
     auth_id: Mapped[uuid.UUID] = mapped_column(
         unique=True,
@@ -60,7 +60,7 @@ class UserProfile(BaseModel):
     )
     # Relationship к модели Telegram
     telegram: Mapped["Telegram | None"] = relationship(
-        "Telegram", back_populates="user_profile", uselist=False
+        "Telegram", back_populates="user", uselist=False
     )
 
 
@@ -69,7 +69,7 @@ class Telegram(BaseModel):
     Модель Telegram-аккаунта.
 
     Хранит данные Telegram: telegram_id, username, имена.
-    На неё ссылается UserProfile через foreign key.
+    На неё ссылается User через foreign key.
     """
 
     __tablename__ = "telegram"
@@ -80,6 +80,6 @@ class Telegram(BaseModel):
     telegram_first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     telegram_last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
-    user_profile: Mapped["UserProfile | None"] = relationship(
-        "UserProfile", back_populates="telegram", uselist=False
+    user: Mapped["User | None"] = relationship(
+        "User", back_populates="telegram", uselist=False
     )

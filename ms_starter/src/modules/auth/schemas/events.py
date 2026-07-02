@@ -22,7 +22,8 @@ class UserRegistered(BaseEvent):
 
     event_name: str = BusTopics.USER_REGISTERED
     auth_id: uuid.UUID
-    email: str
+    identifier: str
+    identifier_type: str
 
 
 class UserLoggedIn(BaseEvent):
@@ -35,4 +36,5 @@ class UserLoggedIn(BaseEvent):
 
     event_name: str = BusTopics.USER_LOGGED_IN
     auth_id: uuid.UUID
-    email: str
+    identifier: str
+    identifier_type: str

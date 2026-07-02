@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.auth.repository import AuthRepository
+from src.modules.telegram_clients.repository import TelegramAccountRepository
 from src.modules.users.repository import UserRepository
-from src.modules.users.schemas.api import UserCreate, UserUpdate
 from src.modules.users.service import UserService
 
 
@@ -19,7 +19,8 @@ async def existing_auth_id(db_session: AsyncSession) -> uuid.UUID:
     """Создаёт AuthAccount и возвращает его ID для тестов."""
     repo = AuthRepository()
     account = await repo.create(db_session, {
-        "email": "user_test@test.com",
+        "identifier": "user_test@test.com",
+        "identifier_type": "email",
         "hashed_password": "hashed",
     })
     return account.id
@@ -54,7 +55,7 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """Успешное создание профиля."""
-        data = UserCreate(first_name="Иван", last_name="Иванов")
+        data = {"first_name": "Иван", "last_name": "Иванов"}
         await user_service.create_user_profile(db_session, existing_auth_id, data)
 
         profile = await user_service.get_profile(db_session, existing_auth_id)
@@ -69,7 +70,7 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """Повторное создание профиля вызывает ConflictError."""
-        data = UserCreate()
+        data = {}
         await user_service.create_user_profile(db_session, existing_auth_id, data)
 
         with pytest.raises(ConflictError):
@@ -92,11 +93,11 @@ class TestUserService:
     ):
         """Обновление полей профиля."""
         # Создаём профиль
-        data = UserCreate(first_name="Старое")
+        data = {"first_name": "Старое"}
         await user_service.create_user_profile(db_session, existing_auth_id, data)
 
         # Обновляем
-        update_data = UserUpdate(first_name="Новое", bio="Тестовая биография")
+        update_data = {"first_name": "Новое", "bio": "Тестовая биография"}
         updated = await user_service.update_profile(
             db_session, existing_auth_id, update_data
         )
@@ -115,16 +116,20 @@ class TestUserService:
             async def publish(self, topic, message):
                 published.append((topic, message))
 
-        service = UserService(repository=UserRepository(), message_bus=MockBus())
+        service = UserService(
+            repository=UserRepository(),
+            telegram_repository=TelegramAccountRepository(),
+            message_bus=MockBus(),
+        )
 
         # Создаём профиль (публикуется profile.created)
         await service.create_user_profile(
-            db_session, existing_auth_id, UserCreate()
+            db_session, existing_auth_id, {}
         )
         published.clear()
 
         # Обновляем
-        update_data = UserUpdate(first_name="Новое")
+        update_data = {"first_name": "Новое"}
         await service.update_profile(db_session, existing_auth_id, update_data)
 
         assert len(published) == 1
@@ -143,16 +148,20 @@ class TestUserService:
             async def publish(self, topic, message):
                 published.append((topic, message))
 
-        service = UserService(repository=UserRepository(), message_bus=MockBus())
+        service = UserService(
+            repository=UserRepository(),
+            telegram_repository=TelegramAccountRepository(),
+            message_bus=MockBus(),
+        )
 
         # Создаём с именем
         await service.create_user_profile(
-            db_session, existing_auth_id, UserCreate(first_name="Имя")
+            db_session, existing_auth_id, {"first_name": "Имя"}
         )
         published.clear()
 
         # "Обновляем" тем же именем
-        update_data = UserUpdate(first_name="Имя")
+        update_data = {"first_name": "Имя"}
         await service.update_profile(db_session, existing_auth_id, update_data)
 
         assert len(published) == 0
@@ -164,7 +173,7 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """Создание профиля только с auth_id (без доп. полей)."""
-        data = UserCreate()
+        data = {}
         await user_service.create_user_profile(db_session, existing_auth_id, data)
 
         profile = await user_service.get_profile(db_session, existing_auth_id)
@@ -179,7 +188,7 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """Удаление профиля пользователя."""
-        data = UserCreate(first_name="На удаление")
+        data = {"first_name": "На удаление"}
         await user_service.create_user_profile(db_session, existing_auth_id, data)
 
         # Убеждаемся, что профиль существует
@@ -205,8 +214,12 @@ class TestUserService:
             async def publish(self, topic, message):
                 published.append((topic, message))
 
-        service = UserService(repository=UserRepository(), message_bus=MockBus())
-        data = UserCreate(first_name="Тест")
+        service = UserService(
+            repository=UserRepository(),
+            telegram_repository=TelegramAccountRepository(),
+            message_bus=MockBus(),
+        )
+        data = {"first_name": "Тест"}
         await service.create_user_profile(db_session, existing_auth_id, data)
 
         assert len(published) == 1
@@ -225,10 +238,14 @@ class TestUserService:
             async def publish(self, topic, message):
                 published.append((topic, message))
 
-        service = UserService(repository=UserRepository(), message_bus=MockBus())
+        service = UserService(
+            repository=UserRepository(),
+            telegram_repository=TelegramAccountRepository(),
+            message_bus=MockBus(),
+        )
 
         # Создаём профиль (публикуется profile.created)
-        await service.create_user_profile(db_session, existing_auth_id, UserCreate())
+        await service.create_user_profile(db_session, existing_auth_id, {})
         published.clear()
 
         # Удаляем

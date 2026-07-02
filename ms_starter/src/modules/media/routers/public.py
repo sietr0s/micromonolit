@@ -9,12 +9,12 @@ POST /media/upload и DELETE /media/{id} — требуют JWT.
 import uuid
 
 from fastapi import APIRouter, Depends, Form, UploadFile, status
-from fastapi.responses import Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.dependencies import get_current_user, get_db_session, get_media_service
 from src.core.exceptions import NotFoundError
-from src.modules.media.schemas.api import FileRead, FileUploadResponse
+from src.modules.media.schemas.media import FileRead, FileUploadResponse
 from src.modules.media.service import MediaService
 
 router = APIRouter()
@@ -77,16 +77,17 @@ async def download_file(
     service: MediaService = Depends(get_media_service),
 ):
     """
-    Скачать файл (бинарный ответ).
+    Скачать файл (потоком).
 
     Публичные файлы (is_public=True) доступны без авторизации.
     Приватные файлы возвращают 404.
     """
-    stored_file, data = await service.download(session, file_id)
+    stored_file, stream = await service.download_stream(session, file_id)
     if not stored_file.is_public:
         raise NotFoundError(detail="Файл не найден")
-    return Response(
-        content=data,
+
+    return StreamingResponse(
+        stream,
         media_type=stored_file.content_type,
         headers={
             "Content-Disposition": f'attachment; filename="{stored_file.filename}"'
