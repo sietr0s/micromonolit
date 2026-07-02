@@ -11,24 +11,26 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.base.filters import Filter
 from src.base.service import BaseService
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
 from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.telegram_clients.client_manager import TelegramClientManager
-from src.modules.telegram_clients.models import TelegramAccount
-from src.modules.telegram_clients.repository import TelegramAccountRepository
-from src.modules.telegram_clients.schemas.api import (
-    AuthStep1Response,
-    AuthStep2Response,
-    AuthStep3Response,
-    CodeRequest,
-    PasswordRequest,
-    PhoneRequest,
+from src.modules.telegram_clients.constants import TgAuthStatus
+from src.modules.telegram_clients.models import TelegramAccount, TelegramSettings
+from src.modules.telegram_clients.repository import (
+    TelegramAccountRepository,
+    TelegramSettingsRepository,
 )
 from src.modules.telegram_clients.schemas.events import (
     TgAccountConnected,
     TgAccountDisconnected,
+)
+from src.modules.telegram_clients.schemas.public import (
+    AuthStep1Response,
+    AuthStep2Response,
+    AuthStep3Response,
 )
 
 
@@ -44,13 +46,15 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         repository: TelegramAccountRepository,
         message_bus: MessageBus,
         client_manager: TelegramClientManager,
+        settings_repository: TelegramSettingsRepository | None = None,
     ) -> None:
         super().__init__(repository)
         self.message_bus = message_bus
         self.client_manager = client_manager
+        self.settings_repository = settings_repository
 
     async def request_code(
-        self, session: AsyncSession, data: PhoneRequest, auth_id: uuid.UUID
+        self, session: AsyncSession, data: dict, auth_id: uuid.UUID
     ) -> AuthStep1Response:
         """
         Шаг 1 авторизации: отправить SMS-код на номер.
@@ -64,18 +68,18 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         await self.repository.create(session, {
             "id": account_id,
             "auth_id": auth_id,
-            "phone": data.phone,
+            "phone": data["phone"],
             "session_file": session_path,
             "is_connected": False,
         })
 
         # Отправляем код через Telethon
-        await self.client_manager.send_code(data.phone, account_id)
+        await self.client_manager.send_code(data["phone"], account_id)
 
         return AuthStep1Response(account_id=account_id)
 
     async def verify_code(
-        self, session: AsyncSession, data: CodeRequest, auth_id: uuid.UUID
+        self, session: AsyncSession, data: dict, auth_id: uuid.UUID
     ) -> AuthStep2Response:
         """
         Шаг 2 авторизации: ввести SMS-код.
@@ -83,13 +87,13 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         Если аккаунт с 2FA — возвращает статус "2fa_required".
         Иначе — подключает аккаунт и публикует событие.
         """
-        account = await self._get_user_account(session, data.account_id, auth_id)
+        account = await self._get_user_account(session, data["account_id"], auth_id)
 
         status = await self.client_manager.sign_in_with_code(
-            data.account_id, data.code
+            data["account_id"], data["code"]
         )
 
-        if status == "connected":
+        if status == TgAuthStatus.CONNECTED:
             # Обновляем данные аккаунта из Telegram
             await self._update_account_info(session, account)
 
@@ -103,19 +107,19 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
                 BusTopics.TG_ACCOUNT_CONNECTED, event.to_bus_dict()
             )
 
-        return AuthStep2Response(account_id=data.account_id, status=status)
+        return AuthStep2Response(account_id=data["account_id"], status=status)
 
     async def verify_password(
-        self, session: AsyncSession, data: PasswordRequest, auth_id: uuid.UUID
+        self, session: AsyncSession, data: dict, auth_id: uuid.UUID
     ) -> AuthStep3Response:
         """Шаг 3 авторизации: ввести пароль облачного шифрования (2FA)."""
-        account = await self._get_user_account(session, data.account_id, auth_id)
+        account = await self._get_user_account(session, data["account_id"], auth_id)
 
         status = await self.client_manager.sign_in_with_password(
-            data.account_id, data.password
+            data["account_id"], data["password"]
         )
 
-        if status == "connected":
+        if status == TgAuthStatus.CONNECTED:
             await self._update_account_info(session, account)
 
             event = TgAccountConnected(
@@ -127,7 +131,7 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
                 BusTopics.TG_ACCOUNT_CONNECTED, event.to_bus_dict()
             )
 
-        return AuthStep3Response(account_id=data.account_id)
+        return AuthStep3Response(account_id=data["account_id"])
 
     async def _update_account_info(
         self, session: AsyncSession, account: TelegramAccount
@@ -144,10 +148,11 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
             })
 
     async def get_accounts(
-        self, session: AsyncSession, auth_id: uuid.UUID
+        self, session: AsyncSession, auth_id: uuid.UUID,
+        filters: list[Filter] | None = None,
     ) -> list[TelegramAccount]:
-        """Получить все Telegram-аккаунты пользователя."""
-        return await self.repository.get_by_auth_id(session, auth_id)
+        """Получить все Telegram-аккаунты пользователя с фильтрацией."""
+        return await self.repository.get_by_auth_id(session, auth_id, filters)
 
     async def delete_account(
         self, session: AsyncSession, account_id: uuid.UUID, auth_id: uuid.UUID
@@ -217,3 +222,58 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         if not account or account.auth_id != auth_id:
             raise NotFoundError(detail="Аккаунт не найден")
         return account
+
+    # Методы для работы с настройками
+
+    async def get_settings(
+        self, session: AsyncSession, account_id: uuid.UUID
+    ) -> TelegramSettings:
+        """Получить или создать настройки по умолчанию для аккаунта."""
+
+        settings = await self.settings_repository.get_by_account_id(
+            session, account_id
+        )
+        if not settings:
+            return await self._create_default_settings(session, account_id)
+        return settings
+
+    async def _create_default_settings(
+        self, session: AsyncSession, account_id: uuid.UUID
+    ) -> TelegramSettings:
+        """Создать настройки по умолчанию."""
+
+        default_data = {
+            "account_id": account_id,
+            "read_groups": True,
+            "read_personal": True,
+            "read_channels": True,
+            "whitelist_chat_ids": [],
+        }
+        return await self.settings_repository.create(
+            session, default_data
+        )
+
+    async def update_settings(
+        self, session: AsyncSession, account_id: uuid.UUID, data: dict
+    ) -> TelegramSettings:
+        """Обновить настройки аккаунта."""
+
+        settings = await self.settings_repository.get_by_account_id(
+            session, account_id
+        )
+        if not settings:
+            return await self._create_default_settings(session, account_id)
+
+        update_data = {k: v for k, v in data.items() if v is not None}
+        return await self.settings_repository.update(session, settings, update_data)
+
+    async def delete_settings(
+        self, session: AsyncSession, account_id: uuid.UUID
+    ) -> None:
+        """Удалить настройки аккаунта."""
+
+        settings = await self.settings_repository.get_by_account_id(
+            session, account_id
+        )
+        if settings:
+            await self.settings_repository.delete(session, settings.id)

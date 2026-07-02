@@ -21,21 +21,24 @@ from src.bus.kafka.producer import KafkaProducerBus
 from src.core.config import settings
 from src.core.database import engine
 from src.core.exceptions import AppException
-from src.modules.auth.router import router as auth_router
+from src.modules.auth.routers import internal_router as auth_internal_router
+from src.modules.auth.routers import public_router as auth_router
 from src.modules.media.routers import internal_router as media_internal_router
 from src.modules.media.routers import public_router as media_router
 from src.modules.notifications.handlers import (
     register_handlers as register_notification_handlers,
 )
-from src.modules.notifications.router import router as notifications_router
+from src.modules.notifications.routers import internal_router as notifications_internal_router
+from src.modules.notifications.routers import public_router as notifications_router
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.handlers import (
     register_handlers as register_tg_handlers,
 )
-from src.modules.telegram_clients.router import router as tg_router
+from src.modules.telegram_clients.routers import internal_router as tg_internal_router
+from src.modules.telegram_clients.routers import public_router as tg_router
 from src.modules.users.handlers import register_handlers
-from src.modules.users.internal import router as users_internal_router
-from src.modules.users.router import router as users_router
+from src.modules.users.routers import internal_router as users_internal_router
+from src.modules.users.routers import public_router as users_router
 
 logger = logging.getLogger(__name__)
 
@@ -170,13 +173,20 @@ async def app_exception_handler(request: Request, exc: AppException):
 # Подключение роутеров модулей.
 # Каждый модуль — независимый «микросервис» с собственным префиксом.
 app.include_router(auth_router, prefix="/auth", tags=["Auth"])
+app.include_router(auth_internal_router, prefix="/internal/auth", tags=["Internal"])
 app.include_router(users_router, prefix="/users", tags=["Users"])
 app.include_router(users_internal_router, prefix="/internal/users", tags=["Internal"])
 app.include_router(
     notifications_router, prefix="/notifications", tags=["Notifications"]
 )
 app.include_router(
-    tg_router, prefix="/telegram-clients", tags=["TelegramClients"]
+    notifications_internal_router, prefix="/internal/notifications", tags=["Internal"]
+)
+app.include_router(
+    tg_router, prefix="/telegram", tags=["TelegramClients"]
+)
+app.include_router(
+    tg_internal_router, prefix="/internal/telegram", tags=["Internal"]
 )
 app.include_router(media_router, prefix="/media", tags=["Media"])
 app.include_router(media_internal_router, prefix="/internal/media", tags=["Internal"])

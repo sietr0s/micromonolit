@@ -12,13 +12,16 @@ import os
 import uuid
 from typing import Any
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from telethon import TelegramClient, events
 from telethon.errors import SessionPasswordNeededError
 
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
-from src.core.clients import MediaHTTPClient
 from src.core.config import settings
+from src.core.database import get_db_session_context
+from src.modules.telegram_clients.constants import ChatType
+from src.modules.telegram_clients.repository import TelegramSettingsRepository
 from src.modules.telegram_clients.schemas.events import (
     TgMessageReceived,
 )
@@ -38,7 +41,6 @@ class TelegramClientManager:
         self._clients: dict[uuid.UUID, TelegramClient] = {}
         self._message_bus = message_bus
         self._phone_code_hashes: dict[uuid.UUID, str] = {}
-        self._media_client = MediaHTTPClient()
 
     def _get_session_path(self, account_id: uuid.UUID) -> str:
         """Формирует путь к session-файлу."""
@@ -146,6 +148,30 @@ class TelegramClientManager:
         async def on_new_message(event: events.NewMessage.Event) -> None:
             """Публикует входящее сообщение в шину."""
             try:
+                # Проверяем настройки чтения - получаем сессию из контекста
+                session = get_db_session_context()
+                if session:
+                    # Определяем тип чата
+                    if event.is_private:
+                        chat_type = ChatType.PRIVATE
+                    elif event.is_group:
+                        chat_type = ChatType.GROUP
+                    elif event.is_channel:
+                        chat_type = ChatType.SUPERGROUP
+                    else:
+                        chat_type = ChatType.PRIVATE
+                    
+                    should_read = await self.should_read_message(
+                        session,
+                        account_id,
+                        event.chat_id,
+                        chat_type,
+                    )
+                    if not should_read:
+                        return  # Пропускаем сообщение согласно настройкам
+                else:
+                    logger.warning("Нет сессии БД в контексте для проверки настроек чтения")
+
                 # Извлекаем media
                 media: list[dict[str, str | None]] = []
                 if event.message.media:
@@ -166,18 +192,14 @@ class TelegramClientManager:
                     filename = f"{telegram_file_id}.dat"
                     content_type = "application/octet-stream"
 
-                    # Загружаем в storage через internal API
-                    storage_file_id = await self._media_client.upload_media_to_storage(
-                        media_bytes,
-                        filename=filename,
-                        content_type=content_type,
-                        is_public=False,
-                    )
-
+                    # Загружаем в storage - session будет получена из шины сообщений
+                    # Для этого публикуем событие с медиа-данными, а обработчик шины загрузит файл
                     media.append({
                         "type": media_type,
                         "id": telegram_file_id,
-                        "file_id": storage_file_id,
+                        "temp_data": media_bytes,  # Временные данные для обработки
+                        "filename": filename,
+                        "content_type": content_type,
                     })
 
                 msg_event = TgMessageReceived(
@@ -280,6 +302,52 @@ class TelegramClientManager:
             "username": me.username,
             "telegram_id": me.id,
         }
+
+    async def should_read_message(
+        self,
+        session: AsyncSession,
+        account_id: uuid.UUID,
+        chat_id: int,
+        chat_type: ChatType,
+    ) -> bool:
+        """
+        Проверить нужно ли читать сообщение из данного чата.
+
+        Использует настройки TelegramSettings для аккаунта.
+        Если whitelist_chat_ids задан - проверяет наличие chat_id в списке.
+        Если whitelist пустой - читает все чаты разрешённых типов.
+
+        Args:
+            session: SQLAlchemy async сессия
+            account_id: ID аккаунта
+            chat_id: ID чата в Telegram
+            chat_type: Тип чата (private, group, channel, etc.)
+
+        Returns:
+            True если сообщение нужно читать, False иначе
+        """
+        settings_repo = TelegramSettingsRepository()
+        telegram_settings = await settings_repo.get_by_account_id(
+            session, account_id
+        )
+
+        # Если настроек нет - читаем всё по умолчанию
+        if not telegram_settings:
+            return True
+
+        # Проверка типа чата
+        if chat_type == ChatType.PRIVATE and not telegram_settings.read_personal:
+            return False
+        if chat_type in [ChatType.GROUP, ChatType.SUPERGROUP] and not telegram_settings.read_groups:
+            return False
+        if chat_type == ChatType.CHANNEL and not telegram_settings.read_channels:
+            return False
+
+        # Проверка whitelist
+        if telegram_settings.whitelist_chat_ids:  # Если whitelist задан
+            return str(chat_id) in telegram_settings.whitelist_chat_ids or chat_id in telegram_settings.whitelist_chat_ids
+
+        return True  # Если whitelist пустой - читать все чаты разрешённого типа
 
     async def stop_all(self) -> None:
         """Отключить все клиенты при остановке приложения."""

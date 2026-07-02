@@ -1,5 +1,5 @@
 """
-Репозиторий Telegram-аккаунтов.
+Репозиторий Telegram-аккаунтов и настроек.
 """
 
 import uuid
@@ -7,8 +7,9 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.base.filters import Filter, apply_filters
 from src.base.repository import BaseRepository
-from src.modules.telegram_clients.models import TelegramAccount
+from src.modules.telegram_clients.models import TelegramAccount, TelegramSettings
 
 
 class TelegramAccountRepository(BaseRepository[TelegramAccount]):
@@ -18,10 +19,15 @@ class TelegramAccountRepository(BaseRepository[TelegramAccount]):
         super().__init__(TelegramAccount)
 
     async def get_by_auth_id(
-        self, session: AsyncSession, auth_id: uuid.UUID
+        self, session: AsyncSession, auth_id: uuid.UUID,
+        filters: list[Filter] | None = None,
     ) -> list[TelegramAccount]:
-        """Получить все Telegram-аккаунты пользователя."""
+        """Получить все Telegram-аккаунты пользователя с фильтрацией."""
         stmt = select(TelegramAccount).where(TelegramAccount.auth_id == auth_id)
+
+        if filters:
+            stmt = apply_filters(stmt, TelegramAccount, filters)
+
         result = await session.execute(stmt)
         return list(result.scalars().all())
 
@@ -32,3 +38,18 @@ class TelegramAccountRepository(BaseRepository[TelegramAccount]):
         stmt = select(TelegramAccount).where(TelegramAccount.is_connected.is_(True))
         result = await session.execute(stmt)
         return list(result.scalars().all())
+
+
+class TelegramSettingsRepository(BaseRepository[TelegramSettings]):
+    """Репозиторий для работы с настройками Telegram-аккаунтов."""
+
+    def __init__(self) -> None:
+        super().__init__(TelegramSettings)
+
+    async def get_by_account_id(
+        self, session: AsyncSession, account_id: uuid.UUID
+    ) -> TelegramSettings | None:
+        """Получить настройки по account_id."""
+        stmt = select(self.model).where(self.model.account_id == account_id)
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()

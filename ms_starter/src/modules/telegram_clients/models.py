@@ -1,13 +1,13 @@
 """
-Модель Telegram-аккаунта.
+Модуль Telegram-клиентов.
 
-Хранит данные для подключения к Telegram через Telethon.
-auth_id — связь с модулем auth через обычный UUID (без ForeignKey).
+Модуль для подключения к Telegram через Telethon, чтения сообщений
+и управления настройками чтения.
 """
 
 import uuid
 
-from sqlalchemy import BigInteger, Boolean, String
+from sqlalchemy import BigInteger, Boolean, ForeignKey, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.base.model import BaseModel
@@ -18,7 +18,7 @@ class TelegramAccount(BaseModel):
     Telegram-аккаунт пользователя.
 
     session_file — путь к SQLite session-файлу Telethon.
-    is_connected — отражает состояние подключения (может устареть).
+    is_connected — отражает состояния подключения (может устареть).
     """
 
     __tablename__ = "telegram_account"
@@ -59,5 +59,47 @@ class TelegramAccount(BaseModel):
     )
     telegram_id: Mapped[int | None] = mapped_column(
         BigInteger,
+        nullable=True,
+    )
+
+
+class TelegramSettings(BaseModel):
+    """
+    Настройки чтения Telegram-аккаунта.
+
+    Определяет какие чаты читать и из каких списков.
+    Привязан к TelegramAccount через account_id с cascade delete.
+    """
+
+    __tablename__ = "telegram_settings"
+
+    # account_id — связь с TelegramAccount (cascade delete)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("telegram_account.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # Читать группы и каналы
+    read_groups: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+    # Читать личные сообщения
+    read_personal: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+    # Читать каналы
+    read_channels: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+    # Whitelist конкретных chat_id (если пустой — читать все разрешённых типов)
+    whitelist_chat_ids: Mapped[list | None] = mapped_column(
+        JSON,
+        default=list,
         nullable=True,
     )
