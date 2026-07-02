@@ -60,7 +60,9 @@ async def create_profile_internal(
     user_service: UserService = Depends(get_user_service),
 ) -> UserRead:
     """Создать профиль пользователя (internal, без JWT)."""
-    await user_service.create_user_profile(session, data.auth_id, data.model_dump(exclude_unset=True))
+    await user_service.create_user_profile(
+        session, data.auth_id, data.model_dump(exclude_unset=True)
+    )
     return await user_service.get_profile(session, data.auth_id)
 
 

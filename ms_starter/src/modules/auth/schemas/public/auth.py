@@ -35,7 +35,10 @@ class RegisterRequest(BaseModel):
             if len(username) < 5 or len(username) > 32:
                 raise ValueError("Telegram username должен быть от 5 до 32 символов")
             if not username.replace("_", "").isalnum():
-                raise ValueError("Telegram username может содержать только буквы, цифры и подчеркивание")
+                raise ValueError(
+                    "Telegram username может содержать только буквы, "
+                    "цифры и подчеркивание"
+                )
             if username[0].isdigit():
                 raise ValueError("Telegram username не может начинаться с цифры")
         return self

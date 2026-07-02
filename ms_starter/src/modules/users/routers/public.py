@@ -67,7 +67,9 @@ async def update_me(
     user_service: UserService = Depends(get_user_service),
 ) -> UserRead:
     """Обновляет профиль авторизованного пользователя (partial update)."""
-    profile = await user_service.update_profile(session, auth_id, data.model_dump(exclude_unset=True))
+    profile = await user_service.update_profile(
+        session, auth_id, data.model_dump(exclude_unset=True)
+    )
     return profile
 
 

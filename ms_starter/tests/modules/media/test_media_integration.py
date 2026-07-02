@@ -5,7 +5,6 @@
 """
 
 import io
-import uuid
 from collections.abc import AsyncGenerator
 
 import pytest
@@ -24,28 +23,28 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     Переопределяет get_db_session для использования test.db.
     """
     from tests.conftest import TestSessionLocal, test_engine
-    
+
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
         await conn.run_sync(Base.metadata.create_all)
-    
+
     # Генератор сессий
     async def override_get_db_session() -> AsyncGenerator[AsyncSession, None]:
         async with TestSessionLocal() as session:
             yield session
-    
+
     # Переопределяем зависимость get_db_session
     app.dependency_overrides[get_db_session] = override_get_db_session
-    
+
     # Создаём клиент
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
-    
+
     # Очищаем
     app.dependency_overrides.clear()
-    
+
     # Удаляем таблицы
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
@@ -58,17 +57,17 @@ class TestMediaInternalCRUD:
     async def test_upload_file_internal(self, test_client_with_db: AsyncClient):
         """Загрузка файла через internal API."""
         client = test_client_with_db
-        
+
         # Загружаем файл (internal API не требует owner_auth_id)
         file_content = b"Test file content for media integration test"
         files = {"file": ("test.txt", io.BytesIO(file_content), "text/plain")}
         data = {"is_public": "false"}
-        
+
         upload_resp = await client.post("/internal/media/upload", data=data, files=files)
         assert upload_resp.status_code == 201
         uploaded = upload_resp.json()
         assert uploaded["filename"] == "test.txt"
-        
+
         # Очистка
         await client.delete(f"/internal/media/{uploaded['id']}")
 
@@ -76,22 +75,22 @@ class TestMediaInternalCRUD:
     async def test_get_file_info_internal(self, test_client_with_db: AsyncClient):
         """Получение информации о файле через internal API."""
         client = test_client_with_db
-        
+
         # Загружаем файл
         file_content = b"Get file test content"
         files = {"file": ("get_test.txt", io.BytesIO(file_content), "text/plain")}
         data = {"is_public": "true"}
-        
+
         upload_resp = await client.post("/internal/media/upload", data=data, files=files)
         file_id = upload_resp.json()["id"]
-        
+
         # Получаем информацию о файле
         get_resp = await client.get(f"/internal/media/{file_id}")
         assert get_resp.status_code == 200
         file_info = get_resp.json()
         assert file_info["id"] == file_id
         assert file_info["filename"] == "get_test.txt"
-        
+
         # Очистка
         await client.delete(f"/internal/media/{file_id}")
 
@@ -99,21 +98,27 @@ class TestMediaInternalCRUD:
     async def test_download_file_internal(self, test_client_with_db: AsyncClient):
         """Скачивание файла через internal API."""
         client = test_client_with_db
-        
+
         # Загружаем файл
         original_content = b"Download test content 12345"
-        files = {"file": ("download_test.bin", io.BytesIO(original_content), "application/octet-stream")}
+        files = {
+            "file": (
+                "download_test.bin",
+                io.BytesIO(original_content),
+                "application/octet-stream",
+            )
+        }
         data = {"is_public": "false"}
-        
+
         upload_resp = await client.post("/internal/media/upload", data=data, files=files)
         file_id = upload_resp.json()["id"]
-        
+
         # Скачиваем файл
         download_resp = await client.get(f"/internal/media/{file_id}/download")
         assert download_resp.status_code == 200
         downloaded_content = download_resp.content
         assert downloaded_content == original_content
-        
+
         # Очистка
         await client.delete(f"/internal/media/{file_id}")
 
@@ -121,19 +126,19 @@ class TestMediaInternalCRUD:
     async def test_delete_file_internal(self, test_client_with_db: AsyncClient):
         """Удаление файла через internal API."""
         client = test_client_with_db
-        
+
         # Загружаем файл
         file_content = b"Delete test content"
         files = {"file": ("delete_test.txt", io.BytesIO(file_content), "text/plain")}
         data = {"is_public": "false"}
-        
+
         upload_resp = await client.post("/internal/media/upload", data=data, files=files)
         file_id = upload_resp.json()["id"]
-        
+
         # Удаляем файл
         delete_resp = await client.delete(f"/internal/media/{file_id}")
         assert delete_resp.status_code == 204
-        
+
         # Проверяем, что файл удалён
         get_resp = await client.get(f"/internal/media/{file_id}")
         assert get_resp.status_code == 404
@@ -171,7 +176,7 @@ class TestMediaPublicAPI:
     async def test_upload_file_public(self, test_client_with_db: AsyncClient):
         """Загрузка файла через public API с JWT."""
         client = test_client_with_db
-        
+
         # Создаём Auth аккаунт
         register_resp = await client.post("/internal/auth/", json={
             "identifier": "public-upload@test.com",
@@ -179,22 +184,22 @@ class TestMediaPublicAPI:
             "hashed_password": "testpassword123",
         })
         auth_id = register_resp.json()["id"]
-        
+
         # Получаем JWT токен
         from src.core.security import create_access_token
         token = create_access_token(auth_id, "user")
         headers = {"Authorization": f"Bearer {token}"}
-        
+
         # Загружаем файл
         file_content = b"Public upload test content"
         files = {"file": ("public_test.txt", io.BytesIO(file_content), "text/plain")}
         data = {"is_public": "true"}
-        
+
         upload_resp = await client.post("/media/upload", data=data, files=files, headers=headers)
         assert upload_resp.status_code == 201
         uploaded = upload_resp.json()
         assert uploaded["filename"] == "public_test.txt"
-        
+
         # Очистка
         await client.delete(f"/internal/media/{uploaded['id']}")
         await client.delete(f"/internal/auth/{auth_id}")
@@ -206,7 +211,13 @@ class TestMediaPublicAPI:
 
         # Создаём публичный файл (через internal API)
         original_content = b"Public download test content"
-        files = {"file": ("public_file.bin", io.BytesIO(original_content), "application/octet-stream")}
+        files = {
+            "file": (
+                "public_file.bin",
+                io.BytesIO(original_content),
+                "application/octet-stream",
+            )
+        }
         data = {"is_public": "true"}
 
         upload_resp = await client.post("/internal/media/upload", data=data, files=files)

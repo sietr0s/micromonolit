@@ -171,43 +171,13 @@ class TelegramClientManager:
                 if not should_read:
                     return  # Пропускаем сообщение согласно настройкам
 
-                # Извлекаем media
-                media: list[dict[str, str | None]] = []
-                if event.message.media:
-                    media_type = type(event.message.media).__name__.lower()
-                    telegram_file_id = (
-                        str(event.message.media.id)
-                        if hasattr(event.message.media, "id")
-                        else ""
-                    )
-
-                    # Скачиваем медиа из Telegram
-                    media_bytes = await client.download_media(
-                        event.message.media,
-                        bytes=True,
-                    )
-
-                    # Определяем filename и content_type
-                    filename = f"{telegram_file_id}.dat"
-                    content_type = "application/octet-stream"
-
-                    # Загружаем в storage - session будет получена из шины сообщений
-                    # Для этого публикуем событие с медиа-данными, а обработчик шины загрузит файл
-                    media.append({
-                        "type": media_type,
-                        "id": telegram_file_id,
-                        "temp_data": media_bytes,  # Временные данные для обработки
-                        "filename": filename,
-                        "content_type": content_type,
-                    })
-
                 msg_event = TgMessageReceived(
                     account_id=account_id,
                     chat_id=event.chat_id,
                     message_id=event.message.id,
                     sender_id=event.sender_id,
                     text=event.message.text,
-                    media=media,
+                    media=await self._extract_media(client, event.message),
                 )
                 await self._message_bus.publish(
                     BusTopics.TG_MESSAGE_RECEIVED, msg_event.to_bus_dict()
@@ -217,6 +187,53 @@ class TelegramClientManager:
                     "Ошибка при обработке входящего сообщения для аккаунта %s",
                     account_id,
                 )
+
+    async def _extract_media(
+        self,
+        client: TelegramClient,
+        message: Any,
+    ) -> list[dict[str, str | None]]:
+        """
+        Извлечь медиа из сообщения Telegram.
+
+        Args:
+            client: Telegram клиент для скачивания медиа
+            message: Сообщение Telegram
+
+        Returns:
+            Список словарей с информацией о медиа
+        """
+        media: list[dict[str, str | None]] = []
+
+        if not message.media:
+            return media
+
+        media_type = type(message.media).__name__.lower()
+        telegram_file_id = (
+            str(message.media.id)
+            if hasattr(message.media, "id")
+            else ""
+        )
+
+        # Скачиваем медиа из Telegram
+        media_bytes = await client.download_media(
+            message.media,
+            bytes=True,
+        )
+
+        # Определяем filename и content_type
+        filename = f"{telegram_file_id}.dat"
+        content_type = "application/octet-stream"
+
+        media.append({
+            "type": media_type,
+            "id": telegram_file_id,
+            "temp_data": media_bytes,
+            "filename": filename,
+            "content_type": content_type,
+        })
+
+        return media
 
     async def send_message(
         self, account_id: uuid.UUID, chat_id: int, text: str
@@ -343,8 +360,12 @@ class TelegramClientManager:
             return False
 
         # Проверка whitelist
-        if telegram_settings.whitelist_chat_ids:  # Если whitelist задан
-            return str(chat_id) in telegram_settings.whitelist_chat_ids or chat_id in telegram_settings.whitelist_chat_ids
+        if telegram_settings.whitelist_chat_ids:
+            # Если whitelist задан - проверяем наличие chat_id
+            return (
+                str(chat_id) in telegram_settings.whitelist_chat_ids
+                or chat_id in telegram_settings.whitelist_chat_ids
+            )
 
         return True  # Если whitelist пустой - читать все чаты разрешённого типа
 

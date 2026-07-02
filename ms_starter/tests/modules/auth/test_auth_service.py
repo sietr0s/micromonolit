@@ -71,7 +71,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Успешная регистрация по email возвращает JWT-токен."""
-        data = {"identifier": "new@test.com", "identifier_type": "email", "password": "securepass123"}
+        data = {
+            "identifier": "new@test.com",
+            "identifier_type": "email",
+            "password": "securepass123",
+        }
         result = await auth_service.register(db_session, data)
         assert result.access_token is not None
         assert result.token_type == "bearer"
@@ -80,7 +84,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Успешная регистрация по телефону возвращает JWT-токен."""
-        data = {"identifier": "+79991234567", "identifier_type": "phone", "password": "securepass123"}
+        data = {
+            "identifier": "+79991234567",
+            "identifier_type": "phone",
+            "password": "securepass123",
+        }
         result = await auth_service.register(db_session, data)
         assert result.access_token is not None
         assert result.token_type == "bearer"
@@ -89,7 +97,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Успешная регистрация по telegram username возвращает JWT-токен."""
-        data = {"identifier": "@testuser123", "identifier_type": "telegram", "password": "securepass123"}
+        data = {
+            "identifier": "@testuser123",
+            "identifier_type": "telegram",
+            "password": "securepass123",
+        }
         result = await auth_service.register(db_session, data)
         assert result.access_token is not None
         assert result.token_type == "bearer"
@@ -98,7 +110,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Повторная регистрация с тем же email вызывает ConflictError."""
-        data = {"identifier": "dup@test.com", "identifier_type": "email", "password": "securepass123"}
+        data = {
+            "identifier": "dup@test.com",
+            "identifier_type": "email",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, data)
 
         with pytest.raises(ConflictError):
@@ -108,7 +124,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Повторная регистрация с тем же телефоном вызывает ConflictError."""
-        data = {"identifier": "+79999999999", "identifier_type": "phone", "password": "securepass123"}
+        data = {
+            "identifier": "+79999999999",
+            "identifier_type": "phone",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, data)
 
         with pytest.raises(ConflictError):
@@ -118,7 +138,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Повторная регистрация с тем же telegram username вызывает ConflictError."""
-        data = {"identifier": "@dupuser", "identifier_type": "telegram", "password": "securepass123"}
+        data = {
+            "identifier": "@dupuser",
+            "identifier_type": "telegram",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, data)
 
         with pytest.raises(ConflictError):
@@ -135,7 +159,11 @@ class TestAuthService:
                 published.append((topic, message))
 
         service = AuthService(repository=AuthRepository(), message_bus=MockBus())
-        data = {"identifier": "event@test.com", "identifier_type": "email", "password": "securepass123"}
+        data = {
+            "identifier": "event@test.com",
+            "identifier_type": "email",
+            "password": "securepass123",
+        }
         await service.register(db_session, data)
 
         assert len(published) == 1
@@ -148,7 +176,11 @@ class TestAuthService:
     ):
         """Успешный вход по email возвращает JWT-токен."""
         # Сначала регистрируемся
-        reg_data = {"identifier": "login@test.com", "identifier_type": "email", "password": "securepass123"}
+        reg_data = {
+            "identifier": "login@test.com",
+            "identifier_type": "email",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, reg_data)
 
         # Затем входим
@@ -161,7 +193,11 @@ class TestAuthService:
     ):
         """Успешный вход по телефону возвращает JWT-токен."""
         # Сначала регистрируемся
-        reg_data = {"identifier": "+79991112233", "identifier_type": "phone", "password": "securepass123"}
+        reg_data = {
+            "identifier": "+79991112233",
+            "identifier_type": "phone",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, reg_data)
 
         # Затем входим
@@ -174,7 +210,11 @@ class TestAuthService:
     ):
         """Успешный вход по telegram username возвращает JWT-токен."""
         # Сначала регистрируемся
-        reg_data = {"identifier": "@loginuser", "identifier_type": "telegram", "password": "securepass123"}
+        reg_data = {
+            "identifier": "@loginuser",
+            "identifier_type": "telegram",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, reg_data)
 
         # Затем входим
@@ -194,7 +234,11 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """Вход с неверным паролем вызывает UnauthorizedError."""
-        reg_data = {"identifier": "wrongpw@test.com", "identifier_type": "email", "password": "securepass123"}
+        reg_data = {
+            "identifier": "wrongpw@test.com",
+            "identifier_type": "email",
+            "password": "securepass123",
+        }
         await auth_service.register(db_session, reg_data)
 
         login_data = {"identifier": "wrongpw@test.com", "password": "wrongpassword"}
@@ -214,7 +258,11 @@ class TestAuthService:
         service = AuthService(repository=AuthRepository(), message_bus=MockBus())
 
         # Регистрация
-        reg_data = {"identifier": "logevent@test.com", "identifier_type": "email", "password": "securepass123"}
+        reg_data = {
+            "identifier": "logevent@test.com",
+            "identifier_type": "email",
+            "password": "securepass123",
+        }
         await service.register(db_session, reg_data)
 
         # Вход
@@ -232,33 +280,69 @@ class TestIdentifierValidation:
 
     def test_valid_telegram_username_with_at(self):
         """Валидный telegram username с @."""
-        data = {"identifier": "@validuser", "identifier_type": "telegram", "password": "securepass123"}
+        from src.modules.auth.schemas.public.auth import RegisterRequest
+
+        data = RegisterRequest(
+            identifier="@validuser",
+            identifier_type="telegram",
+            password="securepass123",
+        )
         assert data.identifier == "@validuser"
 
     def test_valid_telegram_username_without_at(self):
         """Валидный telegram username без @."""
-        data = {"identifier": "validuser", "identifier_type": "telegram", "password": "securepass123"}
+        from src.modules.auth.schemas.public.auth import RegisterRequest
+
+        data = RegisterRequest(
+            identifier="validuser",
+            identifier_type="telegram",
+            password="securepass123",
+        )
         assert data.identifier == "validuser"
 
     def test_valid_telegram_username_with_underscore(self):
         """Валидный telegram username с подчеркиванием."""
-        data = {"identifier": "@user_name123", "identifier_type": "telegram", "password": "securepass123"}
+        from src.modules.auth.schemas.public.auth import RegisterRequest
+
+        data = RegisterRequest(
+            identifier="@user_name123",
+            identifier_type="telegram",
+            password="securepass123",
+        )
         assert data.identifier == "@user_name123"
 
     def test_invalid_telegram_username_too_short(self):
         """Telegram username слишком короткий."""
+        from src.modules.auth.schemas.public.auth import RegisterRequest
+
         with pytest.raises(ValueError) as exc_info:
-            {"identifier": "@abc", "identifier_type": "telegram", "password": "securepass123"}
+            RegisterRequest(
+                identifier="@abc",
+                identifier_type="telegram",
+                password="securepass123",
+            )
         assert "от 5 до 32 символов" in str(exc_info.value)
 
     def test_invalid_telegram_username_starts_with_digit(self):
         """Telegram username начинается с цифры."""
+        from src.modules.auth.schemas.public.auth import RegisterRequest
+
         with pytest.raises(ValueError) as exc_info:
-            {"identifier": "@123user", "identifier_type": "telegram", "password": "securepass123"}
+            RegisterRequest(
+                identifier="@123user",
+                identifier_type="telegram",
+                password="securepass123",
+            )
         assert "не может начинаться с цифры" in str(exc_info.value)
 
     def test_invalid_telegram_username_special_chars(self):
         """Telegram username содержит недопустимые символы."""
+        from src.modules.auth.schemas.public.auth import RegisterRequest
+
         with pytest.raises(ValueError) as exc_info:
-            {"identifier": "@user@name", "identifier_type": "telegram", "password": "securepass123"}
+            RegisterRequest(
+                identifier="@user@name",
+                identifier_type="telegram",
+                password="securepass123",
+            )
         assert "только буквы, цифры и подчеркивание" in str(exc_info.value)

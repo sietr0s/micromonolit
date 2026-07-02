@@ -16,14 +16,14 @@ from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.models import TelegramAccount
 from src.modules.telegram_clients.repository import TelegramAccountRepository
-from src.modules.telegram_clients.schemas.public import (
-    CodeRequest,
-    PasswordRequest,
-)
 from src.modules.telegram_clients.schemas.events import (
     TgAccountConnected,
     TgAccountDisconnected,
     TgMessageReceived,
+)
+from src.modules.telegram_clients.schemas.public import (
+    CodeRequest,
+    PasswordRequest,
 )
 from src.modules.telegram_clients.service import TelegramClientService
 

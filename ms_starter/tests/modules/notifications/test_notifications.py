@@ -11,8 +11,8 @@ from src.modules.notifications.repository import (
     NotificationLogRepository,
     NotificationTemplateRepository,
 )
-from src.modules.notifications.schemas.public import TemplateCreate, TemplateUpdate
 from src.modules.notifications.schemas.events import NotificationSend
+from src.modules.notifications.schemas.public import TemplateCreate, TemplateUpdate
 from src.modules.notifications.service import NotificationService
 from src.modules.notifications.template_engine import render
 

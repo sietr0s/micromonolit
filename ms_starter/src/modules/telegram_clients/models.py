@@ -7,7 +7,7 @@
 
 import uuid
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, JSON, String
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.base.model import BaseModel

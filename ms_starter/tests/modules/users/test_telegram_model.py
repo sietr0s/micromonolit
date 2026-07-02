@@ -98,7 +98,9 @@ class TestTelegramModel:
         assert telegram.user is not None
         assert telegram.user.id == existing_user_profile.id
 
-    async def test_user_without_telegram(self, db_session: AsyncSession, existing_user_profile: User):
+    async def test_user_without_telegram(
+        self, db_session: AsyncSession, existing_user_profile: User
+    ):
         """User может существовать без Telegram."""
         await db_session.refresh(existing_user_profile)
         assert existing_user_profile.telegram is None

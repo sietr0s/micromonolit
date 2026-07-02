@@ -23,29 +23,29 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     HTTP клиент с тестовой БД.
     Переопределяет get_db_session для использования test.db.
     """
-    from tests.conftest import TestSessionLocal, test_engine, TelegramAccountRepository
-    
+    from tests.conftest import TestSessionLocal, test_engine
+
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
         await conn.run_sync(Base.metadata.create_all)
-    
+
     # Генератор сессий
     async def override_get_db_session() -> AsyncGenerator[AsyncSession, None]:
         async with TestSessionLocal() as session:
             yield session
-    
+
     # Переопределяем зависимость get_db_session
     app.dependency_overrides[get_db_session] = override_get_db_session
-    
+
     # Создаём клиент
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
-    
+
     # Очищаем
     app.dependency_overrides.clear()
-    
+
     # Удаляем таблицы
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
@@ -58,7 +58,7 @@ class TestAuthUsersIntegration:
     async def test_register_then_create_profile(self, test_client_with_db: AsyncClient):
         """Полный цикл: регистрация аккаунта → создание профиля → получение."""
         client = test_client_with_db
-        
+
         # 1. Регистрация аккаунта (internal API)
         register_data = {
             "identifier": "integration@test.com",
@@ -93,7 +93,7 @@ class TestAuthUsersIntegration:
         # 4. Очистка (удаление профиля и аккаунта)
         delete_resp = await client.delete(f"/internal/users/{profile_data_resp['id']}")
         assert delete_resp.status_code == 204
-        
+
         delete_auth_resp = await client.delete(f"/internal/auth/{auth_id}")
         assert delete_auth_resp.status_code == 204
 
@@ -101,7 +101,7 @@ class TestAuthUsersIntegration:
     async def test_register_and_get_profile_by_auth_id(self, test_client_with_db: AsyncClient):
         """Регистрация → создание профиля → получение по auth_id через JWT."""
         client = test_client_with_db
-        
+
         # 1. Регистрация
         register_data = {
             "identifier": "jwt-test@test.com",
@@ -145,7 +145,7 @@ class TestAuthUsersIntegration:
     async def test_register_duplicate_identifier(self, test_client_with_db: AsyncClient):
         """Попытка регистрации с дублирующимся email."""
         client = test_client_with_db
-        
+
         # 1. Первая регистрация
         register_data = {
             "identifier": "duplicate@test.com",
@@ -174,7 +174,7 @@ class TestAuthUsersIntegration:
     async def test_create_profile_for_nonexistent_auth(self, test_client_with_db: AsyncClient):
         """Попытка создать профиль для несуществующего auth_id."""
         client = test_client_with_db
-        
+
         fake_auth_id = uuid.uuid4()
         profile_data = {
             "auth_id": str(fake_auth_id),
