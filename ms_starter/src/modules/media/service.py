@@ -140,8 +140,8 @@ class MediaService(BaseService[StoredFileRepository]):
     async def get_user_files(
         self, session: AsyncSession, skip: int = 0, limit: int = 100,
         filters: list[Filter] | None = None,
-    ) -> list[StoredFile]:
-        """Получить список всех файлов с фильтрацией."""
+    ) -> tuple[list[StoredFile], int]:
+        """Получить список всех файлов с фильтрацией и пагинацией."""
         return await self.repository.get_list(session, filters, skip, limit)
 
     async def update_file(

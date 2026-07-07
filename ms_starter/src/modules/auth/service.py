@@ -18,7 +18,7 @@ from src.core.exceptions import ConflictError, UnauthorizedError
 from src.core.security import create_access_token, hash_password, verify_password
 from src.modules.auth.constants import ERROR_MESSAGES
 from src.modules.auth.repository import AuthRepository
-from src.modules.auth.schemas.events import UserLoggedIn, UserRegistered
+from src.modules.auth.schemas.events import UserDeleted, UserLoggedIn, UserRegistered
 from src.modules.auth.schemas.internal import (
     AuthRead,
     VerifyTokenResponse,
@@ -88,6 +88,34 @@ class AuthService(BaseService[AuthRepository]):
         token = create_access_token(str(account.id), account.role)
         return TokenResponse(access_token=token)
 
+    async def register_and_return_id(
+        self,
+        session: AsyncSession,
+        data: dict,
+    ) -> uuid.UUID:
+        """
+        Регистрация нового пользователя и возврат его ID.
+
+        Для использования из клиентов других модулей.
+        Не публикует событие — только создаёт учётную запись.
+        """
+        existing = await self.repository.get_by_identifier(session, data["identifier"])
+        if existing:
+            raise ConflictError(
+                detail=ERROR_MESSAGES["duplicate_identifier"].format(
+                    identifier_type=data["identifier_type"]
+                )
+            )
+
+        hashed_pw = hash_password(data["password"])
+        account = await self.repository.create(session, {
+            "identifier": data["identifier"],
+            "identifier_type": data["identifier_type"],
+            "hashed_password": hashed_pw,
+        })
+
+        return account.id
+
     async def login(
         self,
         session: AsyncSession,
@@ -134,17 +162,17 @@ class AuthService(BaseService[AuthRepository]):
         self,
         session: AsyncSession,
         auth_id: uuid.UUID,
-        password: str,
     ) -> None:
-        """Удалить учётную запись с проверкой пароля."""
+        """Удалить учётную запись (без пароля — по JWT)."""
         account = await self.repository.get_by_id(session, auth_id)
         if not account:
             raise UnauthorizedError(detail="Учётная запись не найдена")
 
-        if not verify_password(password, account.hashed_password):
-            raise UnauthorizedError(detail="Неверный пароль")
-
         await self.repository.delete(session, account.id)
+
+        # Публикуем событие в шину
+        event = UserDeleted(auth_id=auth_id)
+        await self.message_bus.publish(BusTopics.USER_DELETED, event.to_bus_dict())
 
     async def create_account(
         self,

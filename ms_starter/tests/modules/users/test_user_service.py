@@ -12,6 +12,7 @@ from src.modules.auth.repository import AuthRepository
 from src.modules.telegram_clients.repository import TelegramAccountRepository
 from src.modules.users.repository import UserRepository
 from src.modules.users.service import UserService
+from tests.conftest import MockBus
 
 
 @pytest.fixture
@@ -110,31 +111,26 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """При обновлении профиля публикуется событие profile.updated."""
-        published = []
-
-        class MockBus:
-            async def publish(self, topic, message):
-                published.append((topic, message))
-
+        mock_bus = MockBus()
         service = UserService(
             repository=UserRepository(),
             telegram_repository=TelegramAccountRepository(),
-            message_bus=MockBus(),
+            message_bus=mock_bus,
         )
 
         # Создаём профиль (публикуется profile.created)
         await service.create_user_profile(
             db_session, existing_auth_id, {}
         )
-        published.clear()
+        mock_bus.published.clear()
 
         # Обновляем
         update_data = {"first_name": "Новое"}
         await service.update_profile(db_session, existing_auth_id, update_data)
 
-        assert len(published) == 1
-        assert published[0][0] == "profile.updated"
-        assert "first_name" in published[0][1]["fields_updated"]
+        assert len(mock_bus.published) == 1
+        assert mock_bus.published[0][0] == "profile.updated"
+        assert "first_name" in mock_bus.published[0][1]["fields_updated"]
 
     async def test_update_profile_no_changes_no_event(
         self,
@@ -142,29 +138,24 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """Если поля не изменились, событие не публикуется."""
-        published = []
-
-        class MockBus:
-            async def publish(self, topic, message):
-                published.append((topic, message))
-
+        mock_bus = MockBus()
         service = UserService(
             repository=UserRepository(),
             telegram_repository=TelegramAccountRepository(),
-            message_bus=MockBus(),
+            message_bus=mock_bus,
         )
 
         # Создаём с именем
         await service.create_user_profile(
             db_session, existing_auth_id, {"first_name": "Имя"}
         )
-        published.clear()
+        mock_bus.published.clear()
 
         # "Обновляем" тем же именем
         update_data = {"first_name": "Имя"}
         await service.update_profile(db_session, existing_auth_id, update_data)
 
-        assert len(published) == 0
+        assert len(mock_bus.published) == 0
 
     async def test_create_profile_minimal(
         self,
@@ -208,23 +199,18 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """При создании профиля публикуется событие profile.created."""
-        published = []
-
-        class MockBus:
-            async def publish(self, topic, message):
-                published.append((topic, message))
-
+        mock_bus = MockBus()
         service = UserService(
             repository=UserRepository(),
             telegram_repository=TelegramAccountRepository(),
-            message_bus=MockBus(),
+            message_bus=mock_bus,
         )
         data = {"first_name": "Тест"}
         await service.create_user_profile(db_session, existing_auth_id, data)
 
-        assert len(published) == 1
-        assert published[0][0] == "profile.created"
-        assert published[0][1]["auth_id"] == str(existing_auth_id)
+        assert len(mock_bus.published) == 1
+        assert mock_bus.published[0][0] == "profile.created"
+        assert mock_bus.published[0][1]["auth_id"] == str(existing_auth_id)
 
     async def test_delete_profile_publishes_event(
         self,
@@ -232,25 +218,20 @@ class TestUserService:
         existing_auth_id: uuid.UUID,
     ):
         """При удалении профиля публикуется событие profile.deleted."""
-        published = []
-
-        class MockBus:
-            async def publish(self, topic, message):
-                published.append((topic, message))
-
+        mock_bus = MockBus()
         service = UserService(
             repository=UserRepository(),
             telegram_repository=TelegramAccountRepository(),
-            message_bus=MockBus(),
+            message_bus=mock_bus,
         )
 
         # Создаём профиль (публикуется profile.created)
         await service.create_user_profile(db_session, existing_auth_id, {})
-        published.clear()
+        mock_bus.published.clear()
 
         # Удаляем
         await service.delete_profile(db_session, existing_auth_id)
 
-        assert len(published) == 1
-        assert published[0][0] == "profile.deleted"
-        assert published[0][1]["auth_id"] == str(existing_auth_id)
+        assert len(mock_bus.published) == 1
+        assert mock_bus.published[0][0] == "profile.deleted"
+        assert mock_bus.published[0][1]["auth_id"] == str(existing_auth_id)

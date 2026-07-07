@@ -10,8 +10,9 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.dependencies import get_db_session, get_notification_service
+from src.core.dependencies import get_db_session
 from src.core.exceptions import NotFoundError
+from src.modules.notifications.dependencies import get_notification_service
 from src.modules.notifications.schemas.internal import SendNotificationRequest
 from src.modules.notifications.service import NotificationService
 
@@ -45,16 +46,16 @@ async def send_notification(
     return log
 
 
-@router.get(
+@router.post(
     "/templates/{template_id}/render",
     summary="[Internal] Тестовый рендер шаблона",
 )
 async def render_template_test(
     template_id: uuid.UUID,
-    test_data: dict | None = None,
+    test_data: dict = {},
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
-):
+) -> dict:
     """
     Тестовый рендер шаблона с данными.
 

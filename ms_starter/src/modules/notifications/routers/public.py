@@ -10,8 +10,10 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.filters import parse_filters
-from src.core.dependencies import get_db_session, get_notification_service
+from src.base.schemas import PaginatedResponse
+from src.core.dependencies import get_current_admin, get_db_session
 from src.core.exceptions import NotFoundError
+from src.modules.notifications.dependencies import get_notification_service
 from src.modules.notifications.schemas.public import (
     NotificationLogRead,
     TemplateCreate,
@@ -20,7 +22,7 @@ from src.modules.notifications.schemas.public import (
 )
 from src.modules.notifications.service import NotificationService
 
-router = APIRouter()
+router = APIRouter(prefix="/public/notifications")
 
 
 # --- Шаблоны ---
@@ -34,6 +36,7 @@ router = APIRouter()
 )
 async def create_template(
     data: TemplateCreate,
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
 ) -> TemplateRead:
@@ -43,19 +46,22 @@ async def create_template(
 
 @router.get(
     "/templates/",
-    response_model=list[TemplateRead],
+    response_model=PaginatedResponse[TemplateRead],
     summary="Список шаблонов",
 )
 async def get_templates(
     filters: list[str] = Query(default_factory=list, description="field+operator+value"),
-    skip: int = Query(default=0, ge=0),
+    page: int = Query(default=1, ge=1),
     limit: int = Query(default=100, ge=1, le=500),
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
-) -> list[TemplateRead]:
-    """Получить список шаблонов с фильтрацией."""
+) -> PaginatedResponse:
+    """Получить список шаблонов с фильтрацией и пагинацией."""
     parsed = parse_filters(filters)
-    return await service.get_templates(session, skip, limit, parsed)
+    skip = (page - 1) * limit
+    templates, total = await service.get_templates(session, skip, limit, parsed)
+    return PaginatedResponse.from_list(templates, total, page=page, page_size=limit)
 
 
 @router.get(
@@ -65,6 +71,7 @@ async def get_templates(
 )
 async def get_template(
     template_id: uuid.UUID,
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
 ) -> TemplateRead:
@@ -80,6 +87,7 @@ async def get_template(
 async def update_template(
     template_id: uuid.UUID,
     data: TemplateUpdate,
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
 ) -> TemplateRead:
@@ -94,6 +102,7 @@ async def update_template(
 )
 async def delete_template(
     template_id: uuid.UUID,
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
 ) -> None:
@@ -106,19 +115,22 @@ async def delete_template(
 
 @router.get(
     "/history/",
-    response_model=list[NotificationLogRead],
+    response_model=PaginatedResponse[NotificationLogRead],
     summary="История уведомлений",
 )
 async def get_history(
     filters: list[str] = Query(default_factory=list, description="field+operator+value"),
-    skip: int = Query(default=0, ge=0),
+    page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=200),
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
-) -> list[NotificationLogRead]:
-    """Получить историю уведомлений с фильтрацией."""
+) -> PaginatedResponse:
+    """Получить историю уведомлений с фильтрацией и пагинацией."""
     parsed = parse_filters(filters)
-    return await service.get_history(session, skip, limit, parsed)
+    skip = (page - 1) * limit
+    logs, total = await service.get_history(session, skip, limit, parsed)
+    return PaginatedResponse.from_list(logs, total, page=page, page_size=limit)
 
 
 @router.get(
@@ -128,6 +140,7 @@ async def get_history(
 )
 async def get_history_entry(
     log_id: uuid.UUID,
+    admin_id: uuid.UUID = Depends(get_current_admin),
     session: AsyncSession = Depends(get_db_session),
     service: NotificationService = Depends(get_notification_service),
 ) -> NotificationLogRead:

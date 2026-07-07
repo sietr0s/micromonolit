@@ -7,6 +7,7 @@ TelegramClientManager, подключает роутеры модулей,
 Модули изолированы — связаны только через шину сообщений.
 """
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -23,6 +24,20 @@ from src.core.database import engine
 from src.core.exceptions import AppException
 from src.modules.auth.routers import internal_router as auth_internal_router
 from src.modules.auth.routers import public_router as auth_router
+
+# Модуль job_bot — шлюз Telegram
+from src.modules.job_bot.bot import create_bot, create_bot_service, create_dispatcher
+from src.modules.job_matcher.handlers import (
+    register_offer_handlers as register_matcher_offer_handlers,
+)
+
+# Модуль job_matcher — бизнес-логика
+from src.modules.job_matcher.handlers import (
+    register_start_handlers as register_matcher_start_handlers,
+)
+from src.modules.job_matcher.handlers import (
+    register_subscribe_handlers as register_matcher_subscribe_handlers,
+)
 from src.modules.media.routers import internal_router as media_internal_router
 from src.modules.media.routers import public_router as media_router
 from src.modules.notifications.handlers import (
@@ -68,16 +83,38 @@ async def _notification_service_factory():
     )
     from src.modules.notifications.service import NotificationService
 
-    session = async_session_factory()
-    service = NotificationService(
-        template_repo=NotificationTemplateRepository(),
-        log_repo=NotificationLogRepository(),
-        provider=SmtpProvider(),
-    )
-    return session, service
+    async with async_session_factory() as session:
+        service = NotificationService(
+            template_repo=NotificationTemplateRepository(),
+            log_repo=NotificationLogRepository(),
+            provider=SmtpProvider(),
+        )
+        return session, service
 
 
 register_notification_handlers(producer, _notification_service_factory)
+
+# Регистрация обработчиков job_matcher (бизнес-логика)
+async def _subscription_service_factory():
+    """Фабрика (session, service) для обработчиков шины job_matcher."""
+    from src.core.database import async_session_factory
+    from src.modules.job_matcher.repository import (
+        JobOfferRepository,
+        SubscriptionRepository,
+    )
+    from src.modules.job_matcher.service import JobMatcherService
+
+    async with async_session_factory() as session:
+        service = JobMatcherService(
+            offer_repo=JobOfferRepository(),
+            sub_repo=SubscriptionRepository(),
+        )
+        return session, service
+
+
+register_matcher_start_handlers(producer, _subscription_service_factory)
+register_matcher_subscribe_handlers(producer, _subscription_service_factory)
+register_matcher_offer_handlers(producer, _subscription_service_factory)
 
 # Создание консьюмера с реестром подписчиков от продюсера
 if settings.MESSAGE_BUS == "kafka":
@@ -118,11 +155,33 @@ async def lifespan(app: FastAPI):
     # Подключаем все ранее авторизованные Telegram-аккаунты
     await _restore_tg_sessions()
 
+    # Запуск Telegram-бота (если настроен)
+    if settings.TG_BOT_TOKEN:
+        bot = create_bot(settings.TG_BOT_TOKEN)
+        bot_service = create_bot_service(bot)
+        dp = create_dispatcher(producer, bot_service)
+
+        if settings.TG_BOT_MODE == "webhook":
+            # Webhook — регистрируем роут в FastAPI
+            webhook_url = f"{settings.APP_URL}/webhook/bot"
+            await bot.set_webhook(
+                url=webhook_url,
+                secret_token=settings.TG_BOT_WEBHOOK_SECRET,
+            )
+            logger.info("Бот запущен в режиме webhook: %s", webhook_url)
+        else:
+            # Polling — фоновая задача
+            asyncio.create_task(dp.start_polling(bot))
+            logger.info("Бот запущен в режиме polling")
+
     logger.info("Приложение запущено, шина: %s", settings.MESSAGE_BUS)
 
     yield
 
     # Shutdown
+    if settings.TG_BOT_TOKEN:
+        await bot.session.close()
+
     await client_manager.stop_all()
     await consumer.stop()
     await producer.stop()
@@ -172,21 +231,25 @@ async def app_exception_handler(request: Request, exc: AppException):
 
 # Подключение роутеров модулей.
 # Каждый модуль — независимый «микросервис» с собственным префиксом.
-app.include_router(auth_router, prefix="/auth", tags=["Auth"])
+
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Health check — без БД, без зависимостей."""
+    return {"status": "ok"}
+
+
+app.include_router(auth_router, tags=["Auth"])
 app.include_router(auth_internal_router, prefix="/internal/auth", tags=["Internal"])
-app.include_router(users_router, prefix="/users", tags=["Users"])
+app.include_router(users_router, tags=["Users"])
 app.include_router(users_internal_router, prefix="/internal/users", tags=["Internal"])
-app.include_router(
-    notifications_router, prefix="/notifications", tags=["Notifications"]
-)
+app.include_router(notifications_router, tags=["Notifications"])
 app.include_router(
     notifications_internal_router, prefix="/internal/notifications", tags=["Internal"]
 )
-app.include_router(
-    tg_router, prefix="/telegram", tags=["TelegramClients"]
-)
+app.include_router(tg_router, tags=["TelegramClients"])
 app.include_router(
     tg_internal_router, prefix="/internal/telegram", tags=["Internal"]
 )
-app.include_router(media_router, prefix="/media", tags=["Media"])
+app.include_router(media_router, tags=["Media"])
 app.include_router(media_internal_router, prefix="/internal/media", tags=["Internal"])

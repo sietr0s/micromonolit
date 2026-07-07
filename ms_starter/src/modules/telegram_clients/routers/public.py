@@ -10,9 +10,13 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.filters import parse_filters
-from src.core.dependencies import get_current_user, get_db_session, get_telegram_client_service
+from src.base.schemas import PaginatedResponse
+from src.core.dependencies import get_current_user, get_db_session
 from src.core.exceptions import NotFoundError
-from src.modules.telegram_clients.repository import TelegramSettingsRepository
+from src.modules.telegram_clients.dependencies import (
+    get_telegram_client_service,
+    get_telegram_settings_service,
+)
 from src.modules.telegram_clients.schemas.internal.settings import (
     TelegramSettingsCreate,
     TelegramSettingsRead,
@@ -31,27 +35,7 @@ from src.modules.telegram_clients.schemas.public import (
 )
 from src.modules.telegram_clients.service import TelegramClientService
 
-router = APIRouter()
-
-
-def get_telegram_settings_service() -> TelegramClientService:
-    """Factory для создания сервиса настроек."""
-    from src.bus.in_memory.producer import InMemoryProducer
-    from src.modules.telegram_clients.client_manager import TelegramClientManager
-    from src.modules.telegram_clients.repository import TelegramAccountRepository
-
-    # Создаём временный client_manager (для настроек не используется)
-    temp_client_manager = TelegramClientManager(InMemoryProducer())
-
-    return TelegramClientService(
-        repository=TelegramAccountRepository(),
-        message_bus=InMemoryProducer(),
-        client_manager=temp_client_manager,
-        settings_repository=TelegramSettingsRepository(),
-    )
-
-
-# --- Авторизация ---
+router = APIRouter(prefix="/public/telegram")
 
 
 @router.post(
@@ -104,18 +88,22 @@ async def auth_password(
 
 @router.get(
     "/",
-    response_model=list[AccountRead],
+    response_model=PaginatedResponse[AccountRead],
     summary="Список Telegram-аккаунтов",
 )
 async def get_accounts(
     filters: list[str] = Query(default_factory=list, description="field+operator+value"),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=100, ge=1, le=500),
     auth_id: uuid.UUID = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     service: TelegramClientService = Depends(get_telegram_client_service),
-) -> list[AccountRead]:
-    """Возвращает все Telegram-аккаунты текущего пользователя с фильтрацией."""
+) -> PaginatedResponse:
+    """Возвращает все Telegram-аккаунты текущего пользователя с фильтрацией и пагинацией."""
     parsed = parse_filters(filters)
-    return await service.get_accounts(session, auth_id, parsed)
+    skip = (page - 1) * limit
+    accounts, total = await service.get_accounts(session, auth_id, parsed, skip, limit)
+    return PaginatedResponse.from_list(accounts, total, page=page, page_size=limit)
 
 
 @router.get(
@@ -161,12 +149,13 @@ async def delete_account(
 )
 async def get_chats(
     account_id: uuid.UUID,
+    limit: int = Query(default=100, ge=1, le=500),
     auth_id: uuid.UUID = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     service: TelegramClientService = Depends(get_telegram_client_service),
 ) -> list[ChatRead]:
     """Возвращает все чаты указанного Telegram-аккаунта."""
-    return await service.get_chats(session, account_id, auth_id)
+    return await service.get_chats(session, account_id, auth_id, limit=limit)
 
 
 @router.get(
@@ -178,12 +167,15 @@ async def get_messages(
     account_id: uuid.UUID,
     chat_id: int,
     limit: int = Query(default=50, ge=1, le=200),
+    offset_id: int = Query(default=0, ge=0),
     auth_id: uuid.UUID = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     service: TelegramClientService = Depends(get_telegram_client_service),
 ) -> list[MessageRead]:
     """Возвращает сообщения указанного чата (on-demand из Telegram API)."""
-    return await service.get_messages(session, account_id, chat_id, auth_id, limit)
+    return await service.get_messages(
+        session, account_id, chat_id, auth_id, limit=limit, offset_id=offset_id
+    )
 
 
 # --- Настройки чтения ---

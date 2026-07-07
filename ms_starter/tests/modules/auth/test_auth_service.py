@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.exceptions import ConflictError, UnauthorizedError
 from src.modules.auth.repository import AuthRepository
 from src.modules.auth.service import AuthService
+from tests.conftest import MockBus
 
 
 class TestAuthRepository:
@@ -152,13 +153,8 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """При регистрации публикуется событие user.registered."""
-        published = []
-
-        class MockBus:
-            async def publish(self, topic, message):
-                published.append((topic, message))
-
-        service = AuthService(repository=AuthRepository(), message_bus=MockBus())
+        mock_bus = MockBus()
+        service = AuthService(repository=AuthRepository(), message_bus=mock_bus)
         data = {
             "identifier": "event@test.com",
             "identifier_type": "email",
@@ -166,10 +162,10 @@ class TestAuthService:
         }
         await service.register(db_session, data)
 
-        assert len(published) == 1
-        assert published[0][0] == "user.registered"
-        assert published[0][1]["identifier"] == "event@test.com"
-        assert published[0][1]["identifier_type"] == "email"
+        assert len(mock_bus.published) == 1
+        assert mock_bus.published[0][0] == "user.registered"
+        assert mock_bus.published[0][1]["identifier"] == "event@test.com"
+        assert mock_bus.published[0][1]["identifier_type"] == "email"
 
     async def test_login_email_success(
         self, db_session: AsyncSession, auth_service: AuthService
@@ -249,13 +245,8 @@ class TestAuthService:
         self, db_session: AsyncSession, auth_service: AuthService
     ):
         """При входе публикуется событие user.logged_in."""
-        published = []
-
-        class MockBus:
-            async def publish(self, topic, message):
-                published.append((topic, message))
-
-        service = AuthService(repository=AuthRepository(), message_bus=MockBus())
+        mock_bus = MockBus()
+        service = AuthService(repository=AuthRepository(), message_bus=mock_bus)
 
         # Регистрация
         reg_data = {
@@ -270,9 +261,9 @@ class TestAuthService:
         await service.login(db_session, login_data)
 
         # Второе событие — user.logged_in
-        assert published[1][0] == "user.logged_in"
-        assert published[1][1]["identifier"] == "logevent@test.com"
-        assert published[1][1]["identifier_type"] == "email"
+        assert mock_bus.published[1][0] == "user.logged_in"
+        assert mock_bus.published[1][1]["identifier"] == "logevent@test.com"
+        assert mock_bus.published[1][1]["identifier_type"] == "email"
 
 
 class TestIdentifierValidation:

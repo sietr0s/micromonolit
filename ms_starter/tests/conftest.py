@@ -31,7 +31,7 @@ from src.modules.users.repository import UserRepository
 from src.modules.users.service import UserService
 
 # SQLite в памяти для тестов — изолирована и быстра
-TEST_DATABASE_URL = "sqlite+aiosqlite:///test.db"
+TEST_DATABASE_URL = "sqlite+aiosqlite://"
 
 # Создаём тестовый движок
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
@@ -73,6 +73,16 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
 def message_bus() -> MessageBus:
     """In-memory шина для тестов — без внешних зависимостей."""
     return InMemoryProducer()
+
+
+class MockBus:
+    """Заглушка шины сообщений для тестов, собирающая опубликованные события."""
+
+    def __init__(self) -> None:
+        self.published: list[tuple[str, dict]] = []
+
+    async def publish(self, topic: str, message: dict) -> None:
+        self.published.append((topic, message))
 
 
 @pytest_asyncio.fixture
@@ -132,6 +142,18 @@ async def auth_account(db_session: AsyncSession) -> Auth:
         "hashed_password": hash_password("testpassword"),
     })
     return account
+
+
+@pytest_asyncio.fixture
+async def existing_auth_id(db_session: AsyncSession) -> uuid.UUID:
+    """Создаёт AuthAccount и возвращает его ID для тестов."""
+    repo = AuthRepository()
+    account = await repo.create(db_session, {
+        "identifier": "existing@test.com",
+        "identifier_type": "email",
+        "hashed_password": "hashed",
+    })
+    return account.id
 
 
 @pytest_asyncio.fixture

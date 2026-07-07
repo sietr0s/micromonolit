@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.dependencies import get_db_session
-from src.modules.telegram_clients.repository import TelegramSettingsRepository
+from src.modules.telegram_clients.dependencies import get_telegram_settings_service
 from src.modules.telegram_clients.schemas.internal.settings import (
     TelegramSettingsCreate,
     TelegramSettingsRead,
@@ -15,23 +15,6 @@ from src.modules.telegram_clients.schemas.internal.settings import (
 from src.modules.telegram_clients.service import TelegramClientService
 
 router = APIRouter()
-
-
-def get_telegram_settings_service() -> TelegramClientService:
-    """Factory для создания сервиса настроек."""
-    from src.bus.in_memory.producer import InMemoryProducer
-    from src.modules.telegram_clients.client_manager import TelegramClientManager
-    from src.modules.telegram_clients.repository import TelegramAccountRepository
-
-    # Создаём временный client_manager (для настроек не используется)
-    temp_client_manager = TelegramClientManager(InMemoryProducer())
-
-    return TelegramClientService(
-        repository=TelegramAccountRepository(),
-        message_bus=InMemoryProducer(),
-        client_manager=temp_client_manager,
-        settings_repository=TelegramSettingsRepository(),
-    )
 
 
 @router.get(

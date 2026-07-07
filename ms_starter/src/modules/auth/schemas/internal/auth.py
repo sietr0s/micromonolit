@@ -40,14 +40,14 @@ class AuthUpdate(BaseModel):
     role: str | None = None
 
 
-class ChangePasswordInternalRequest(BaseModel):
+class ChangePasswordRequest(BaseModel):
     """Запрос на смену пароля (internal, с auth_id в body)."""
     auth_id: uuid.UUID
     current_password: str
     new_password: str = Field(min_length=8)
 
 
-class DeleteAccountInternalRequest(BaseModel):
+class DeleteAccountRequest(BaseModel):
     """Запрос на удаление учётной записи (internal, с auth_id в body)."""
     auth_id: uuid.UUID
     password: str

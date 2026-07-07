@@ -10,7 +10,7 @@
 from typing import Generic, Sequence, TypeVar
 
 from pydantic import BaseModel as PydanticModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.filters import Filter, apply_filters
@@ -45,25 +45,43 @@ class BaseRepository(Generic[ModelType]):
         result = await session.execute(stmt)
         return result.scalars().all()
 
+    async def count(
+        self,
+        session: AsyncSession,
+        filters: list[Filter] | None = None,
+    ) -> int:
+        """Подсчитать количество записей с учётом фильтров."""
+        stmt = select(func.count()).select_from(self.model)
+        if filters:
+            stmt = apply_filters(stmt, self.model, filters)
+        result = await session.execute(stmt)
+        return result.scalar() or 0
+
     async def get_list(
         self,
         session: AsyncSession,
         filters: list[Filter] | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> Sequence[ModelType]:
+    ) -> tuple[Sequence[ModelType], int]:
         """
-        Получить список сущностей с фильтрацией.
+        Получить список сущностей с фильтрацией и пагинацией.
 
-        Фильтры — список Filter(field, operator, value).
-        Парсинг и применение вынесены в base/filters.py.
+        Возвращает кортеж (items, total) — total для вычисления страниц.
         """
         stmt = select(self.model)
         if filters:
             stmt = apply_filters(stmt, self.model, filters)
+
+        # Сначала считаем total
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        total_result = await session.execute(count_stmt)
+        total = total_result.scalar() or 0
+
+        # Потом получаем данные
         stmt = stmt.offset(skip).limit(limit)
         result = await session.execute(stmt)
-        return result.scalars().all()
+        return result.scalars().all(), total
 
     async def create(
         self, session: AsyncSession, data: dict | PydanticModel

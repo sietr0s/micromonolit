@@ -124,8 +124,8 @@ class UserService(BaseService[UserRepository]):
         filters: list[Filter] | None = None,
         skip: int = 0,
         limit: int = 100,
-    ):
-        """Получить список пользователей с фильтрацией (для внутренних роутов)."""
+    ) -> tuple[list[User], int]:
+        """Получить список пользователей с фильтрацией и пагинацией."""
         return await self.repository.get_list(session, filters, skip, limit)
 
     async def create_telegram_profile(

@@ -195,7 +195,7 @@ class TestMediaPublicAPI:
         files = {"file": ("public_test.txt", io.BytesIO(file_content), "text/plain")}
         data = {"is_public": "true"}
 
-        upload_resp = await client.post("/media/upload", data=data, files=files, headers=headers)
+        upload_resp = await client.post("/public/media/upload", data=data, files=files, headers=headers)
         assert upload_resp.status_code == 201
         uploaded = upload_resp.json()
         assert uploaded["filename"] == "public_test.txt"
@@ -224,7 +224,7 @@ class TestMediaPublicAPI:
         file_id = upload_resp.json()["id"]
 
         # Скачиваем публичный файл без токена
-        download_resp = await client.get(f"/media/{file_id}/download")
+        download_resp = await client.get(f"/public/media/{file_id}/download")
         assert download_resp.status_code == 200
         downloaded_content = download_resp.content
         assert downloaded_content == original_content
@@ -246,7 +246,7 @@ class TestMediaPublicAPI:
         file_id = upload_resp.json()["id"]
 
         # Попытка скачать без токена должна вернуть 401 или 404
-        download_resp = await client.get(f"/media/{file_id}/download")
+        download_resp = await client.get(f"/public/media/{file_id}/download")
         assert download_resp.status_code in [401, 404]
 
         # Очистка

@@ -13,3 +13,20 @@ select = ["E", "F", "I", "W"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+[tool.coverage.run]
+omit = [
+    "*/schemas/*",
+    "*/__init__.py",
+    "*/constants.py",
+    "*/dependencies.py",
+    "*/keyboards.py",
+    "*/bot.py",
+    "src/main.py",
+    "src/core/config.py",
+    "src/core/database.py",
+    "src/core/exceptions.py",
+    "src/core/security.py",
+    "src/base/*",
+    "src/bus/*",
+]

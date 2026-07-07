@@ -19,7 +19,8 @@ from telethon.errors import SessionPasswordNeededError
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
 from src.core.config import settings
-from src.core.database import get_db_session_context
+from src.core.database import async_session_factory
+from src.core.exceptions import NotFoundError
 from src.modules.telegram_clients.constants import ChatType
 from src.modules.telegram_clients.repository import TelegramSettingsRepository
 from src.modules.telegram_clients.schemas.events import (
@@ -84,7 +85,7 @@ class TelegramClientManager:
         """
         client = self._clients.get(account_id)
         if not client:
-            raise ValueError(f"Клиент для account_id={account_id} не найден")
+            raise NotFoundError(detail="Клиент для account_id=%s не найден" % account_id)
 
         phone_code_hash = self._phone_code_hashes.get(account_id, "")
 
@@ -106,7 +107,7 @@ class TelegramClientManager:
         """Войти по паролю облачного шифрования (2FA)."""
         client = self._clients.get(account_id)
         if not client:
-            raise ValueError(f"Клиент для account_id={account_id} не найден")
+            raise NotFoundError(detail="Клиент для account_id=%s не найден" % account_id)
 
         await client.sign_in(password=password)
         self._register_message_handler(account_id, client)
@@ -147,46 +148,47 @@ class TelegramClientManager:
         @client.on(events.NewMessage)
         async def on_new_message(event: events.NewMessage.Event) -> None:
             """Публикует входящее сообщение в шину."""
-            try:
-                # Проверяем настройки чтения - получаем сессию из контекста
-                session = get_db_session_context()
+            async with async_session_factory() as session:
+                try:
+                    # Определяем тип чата
+                    if event.is_private:
+                        chat_type = ChatType.PRIVATE
+                    elif event.is_group:
+                        chat_type = ChatType.GROUP
+                    elif event.is_channel:
+                        chat_type = ChatType.SUPERGROUP
+                    else:
+                        chat_type = ChatType.PRIVATE
 
-                # Определяем тип чата
-                if event.is_private:
-                    chat_type = ChatType.PRIVATE
-                elif event.is_group:
-                    chat_type = ChatType.GROUP
-                elif event.is_channel:
-                    chat_type = ChatType.SUPERGROUP
-                else:
-                    chat_type = ChatType.PRIVATE
+                    should_read = await self.should_read_message(
+                        session,
+                        account_id,
+                        event.chat_id,
+                        chat_type,
+                    )
 
-                should_read = await self.should_read_message(
-                    session,
-                    account_id,
-                    event.chat_id,
-                    chat_type,
-                )
+                    if not should_read:
+                        return  # Пропускаем сообщение согласно настройкам
 
-                if not should_read:
-                    return  # Пропускаем сообщение согласно настройкам
-
-                msg_event = TgMessageReceived(
-                    account_id=account_id,
-                    chat_id=event.chat_id,
-                    message_id=event.message.id,
-                    sender_id=event.sender_id,
-                    text=event.message.text,
-                    media=await self._extract_media(client, event.message),
-                )
-                await self._message_bus.publish(
-                    BusTopics.TG_MESSAGE_RECEIVED, msg_event.to_bus_dict()
-                )
-            except Exception:
-                logger.exception(
-                    "Ошибка при обработке входящего сообщения для аккаунта %s",
-                    account_id,
-                )
+                    msg_event = TgMessageReceived(
+                        account_id=account_id,
+                        chat_id=event.chat_id,
+                        message_id=event.message.id,
+                        sender_id=event.sender_id,
+                        text=event.message.text,
+                        media=await self._extract_media(
+                            client, event.message
+                        ),
+                    )
+                    await self._message_bus.publish(
+                        BusTopics.TG_MESSAGE_RECEIVED, msg_event.to_bus_dict()
+                    )
+                except Exception:
+                    logger.exception(
+                        "Ошибка при обработке входящего сообщения "
+                        "для аккаунта %s",
+                        account_id,
+                    )
 
     async def _extract_media(
         self,
@@ -241,21 +243,23 @@ class TelegramClientManager:
         """Отправить сообщение через указанный аккаунт."""
         client = self._clients.get(account_id)
         if not client:
-            raise ValueError(
-                f"Клиент для account_id={account_id} не подключён"
+            raise NotFoundError(
+                detail="Клиент для account_id=%s не подключён" % account_id
             )
         await client.send_message(chat_id, text)
 
-    async def get_chats(self, account_id: uuid.UUID) -> list[dict[str, Any]]:
+    async def get_chats(
+        self, account_id: uuid.UUID, limit: int = 100
+    ) -> list[dict[str, Any]]:
         """Получить список чатов аккаунта из Telegram API."""
         client = self._clients.get(account_id)
         if not client:
-            raise ValueError(
-                f"Клиент для account_id={account_id} не подключён"
+            raise NotFoundError(
+                detail="Клиент для account_id=%s не подключён" % account_id
             )
 
         chats = []
-        async for dialog in client.iter_dialogs():
+        async for dialog in client.iter_dialogs(limit=limit):
             chats.append({
                 "id": dialog.id,
                 "name": dialog.name,
@@ -273,16 +277,17 @@ class TelegramClientManager:
         account_id: uuid.UUID,
         chat_id: int,
         limit: int = 50,
+        offset_id: int = 0,
     ) -> list[dict[str, Any]]:
         """Получить сообщения чата из Telegram API (on-demand)."""
         client = self._clients.get(account_id)
         if not client:
-            raise ValueError(
-                f"Клиент для account_id={account_id} не подключён"
+            raise NotFoundError(
+                detail="Клиент для account_id=%s не подключён" % account_id
             )
 
         messages = []
-        async for msg in client.iter_messages(chat_id, limit=limit):
+        async for msg in client.iter_messages(chat_id, limit=limit, offset_id=offset_id or None):
             # Извлекаем media
             media: list[dict[str, str]] = []
             if msg.media:
@@ -308,7 +313,9 @@ class TelegramClientManager:
         """Получить информацию о текущем пользователе Telegram."""
         client = self._clients.get(account_id)
         if not client:
-            return None
+            raise NotFoundError(
+                detail="Клиент для account_id=%s не подключён" % account_id
+            )
         me = await client.get_me()
         if not me:
             return None

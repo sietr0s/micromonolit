@@ -9,12 +9,13 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.dependencies import get_current_user, get_db_session, get_user_service
+from src.core.dependencies import get_current_user, get_db_session
 from src.core.exceptions import NotFoundError
+from src.modules.users.dependencies import get_user_service
 from src.modules.users.schemas.public import TelegramRead, UserCreate, UserRead, UserUpdate
 from src.modules.users.service import UserService
 
-router = APIRouter()
+router = APIRouter(prefix="/public/users")
 
 
 @router.post(

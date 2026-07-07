@@ -612,6 +612,57 @@ class UsersClient:
 
 ---
 
+## 12. DI-зависимости
+
+### 12.1. Где регистрировать зависимости
+
+Зависимости регистрируются **в модулях**, а не в `core/dependencies.py`:
+
+```
+src/modules/<module_name>/dependencies.py  ✅ — в модуле
+src/core/dependencies.py                   ❌ — только общие
+```
+
+**Правильно:** `src/modules/auth/dependencies.py`
+```python
+from fastapi import Depends
+from src.bus.interface import MessageBus
+from src.bus.providers import get_message_bus
+from src.modules.auth.repository import AuthRepository
+from src.modules.auth.service import AuthService
+
+
+def get_auth_repository() -> AuthRepository:
+    return AuthRepository()
+
+
+def get_auth_service(
+    repo: AuthRepository = Depends(get_auth_repository),
+    bus: MessageBus = Depends(get_message_bus),
+) -> AuthService:
+    return AuthService(repository=repo, message_bus=bus)
+```
+
+**Неправильно:** `src/core/dependencies.py`
+```python
+from src.modules.auth.service import AuthService  # ❌ — ядро знает о модуле
+```
+
+### 12.2. Что остаётся в `core/dependencies.py`
+
+Только **общие** зависимости:
+- `get_db_session()` — сессия БД
+- `get_current_user()` / `get_current_admin()` — JWT-авторизация
+- `get_users_client()` / `get_media_client()` — клиенты для межмодульного взаимодействия
+
+### 12.3. Почему так?
+
+- **Изоляция** — при выносе модуля в микросервис, `dependencies.py` переезжает вместе с ним
+- **Нет циклических зависимостей** — модули не импортируют `core`, `core` не импортирует модули
+- **Тестируемость** — можно замокать модульные зависимости, не трогая ядро
+
+---
+
 ## 12. Часто задаваемые вопросы
 
 ### Q: Почему не возвращать `None` вместо исключения?

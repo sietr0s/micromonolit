@@ -60,8 +60,3 @@ class ChangePasswordRequest(BaseModel):
     """Запрос на смену пароля."""
     current_password: str
     new_password: str = Field(min_length=8)
-
-
-class DeleteAccountRequest(BaseModel):
-    """Запрос на удаление учётной записи."""
-    password: str

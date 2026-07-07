@@ -38,3 +38,15 @@ class UserLoggedIn(BaseEvent):
     auth_id: uuid.UUID
     identifier: str
     identifier_type: str
+
+
+class UserDeleted(BaseEvent):
+    """
+    Событие: учётная запись удалена.
+
+    Модуль users может подписаться для
+    каскадного удаления профиля.
+    """
+
+    event_name: str = BusTopics.USER_DELETED
+    auth_id: uuid.UUID

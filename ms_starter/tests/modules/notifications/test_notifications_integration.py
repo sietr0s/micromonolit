@@ -106,9 +106,9 @@ class TestNotificationEndpoints:
         auth_id = register_resp.json()["id"]
 
         # Пытаемся отрендерить несуществующий шаблон
-        render_resp = await client.get(
+        render_resp = await client.post(
             "/internal/notifications/templates/nonexistent/render",
-            params={"auth_id": auth_id},
+            json={},
         )
         # Endpoint существует - вернёт 422 (Validation Error) или 404 если шаблон не найден
         assert render_resp.status_code in [404, 422]

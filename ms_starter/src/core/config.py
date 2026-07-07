@@ -6,15 +6,31 @@
 избегаем разбросанных os.getenv() по коду.
 """
 
+from urllib.parse import quote
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     """Настройки приложения, загружаемые из .env или переменных окружения."""
 
-    # БД
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/modular_monolith"
+    # БД — собирается из компонентов
+    DB_HOST: str = "localhost"
+    DB_PORT: int = 5432
+    DB_USER: str = "postgres"
+    DB_PASSWORD: str = "postgres"
+    DB_NAME: str = "modular_monolith"
+    DB_DRIVER: str = "postgresql+asyncpg"
     DATABASE_POOL_SIZE: int = 5
+
+    @property
+    def DATABASE_URL(self) -> str:
+        """Собирает полный URL для подключения к БД с URL-кодированием пароля."""
+        return (
+            f"{self.DB_DRIVER}://{self.DB_USER}"
+            f":{quote(self.DB_PASSWORD, safe='')}"
+            f"@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        )
 
     # JWT
     JWT_SECRET_KEY: str = "super-secret-key-change-in-production"
@@ -58,9 +74,16 @@ class Settings(BaseSettings):
     MEDIA_STORAGE_PATH: str = "uploads"      # для LocalStorage
     MEDIA_MAX_SIZE_MB: int = 50              # лимит загрузки
 
+    # Telegram Bot (aiogram)
+    TG_BOT_TOKEN: str = ""
+    TG_BOT_MODE: str = "polling"            # "polling" | "webhook"
+    TG_BOT_WEBHOOK_SECRET: str = ""
+    APP_URL: str = "http://localhost:8000"   # для webhook
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
+        "extra": "ignore",
     }
 
 

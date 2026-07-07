@@ -12,12 +12,13 @@ from fastapi import APIRouter, Depends, Form, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.dependencies import get_current_user, get_db_session, get_media_service
+from src.core.dependencies import get_current_user, get_db_session
 from src.core.exceptions import NotFoundError
+from src.modules.media.dependencies import get_media_service
 from src.modules.media.schemas.media import FileRead, FileUploadResponse
 from src.modules.media.service import MediaService
 
-router = APIRouter()
+router = APIRouter(prefix="/public/media")
 
 
 @router.post(

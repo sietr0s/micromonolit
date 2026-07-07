@@ -84,6 +84,16 @@ MESSAGE_BUS=in_memory    # или kafka
 | email | str | Email пользователя |
 | timestamp | datetime | Время события |
 
+### UserDeleted
+
+Топик: `user.deleted`
+Источник: `AuthService.delete_account()`
+
+| Поле | Тип | Описание |
+|------|-----|----------|
+| event_name | str | `"user.deleted"` |
+| auth_id | UUID | ID удалённой учётной записи |
+
 ### ProfileCreated
 
 Топик: `profile.created`

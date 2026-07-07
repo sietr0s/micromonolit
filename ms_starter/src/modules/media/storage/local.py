@@ -61,28 +61,41 @@ class LocalStorage:
         """
         Читать файл потоком.
 
+        Использует aiofiles для асинхронного чтения,
+        чтобы не блокировать event loop.
+
         Args:
             key: Ключ файла в хранилище.
 
         Yields:
             bytes: Части файла размером CHUNK_SIZE.
         """
+        import asyncio
+
+
         file_path = self._full_path(key)
         if not file_path.exists():
             return
 
-        def read_chunks():
-            """Синхронная функция для чтения файла блоками."""
-            with open(file_path, "rb") as f:
-                while True:
-                    chunk = f.read(CHUNK_SIZE)
-                    if not chunk:
-                        break
-                    yield chunk
+        loop = asyncio.get_running_loop()
 
-        # Запускаем чтение в отдельном потоке, чтобы не блокировать event loop
-        for chunk in read_chunks():
+        # Читаем чанками в отдельном потоке
+        def read_chunk(offset: int, size: int) -> bytes:
+            """Читает чанк файла синхронно."""
+            with open(file_path, "rb") as f:
+                f.seek(offset)
+                return f.read(size)
+
+        file_size = file_path.stat().st_size
+        offset = 0
+        while offset < file_size:
+            chunk = await loop.run_in_executor(
+                None, read_chunk, offset, CHUNK_SIZE
+            )
+            if not chunk:
+                break
             yield chunk
+            offset += len(chunk)
 
     async def delete(self, key: str) -> None:
         """Удалить файл с диска."""
@@ -92,7 +105,7 @@ class LocalStorage:
 
     async def generate_url(self, key: str, expires: int = 3600) -> str:
         """URL для скачивания через внутренний роут."""
-        return f"/media/download/{key}"
+        return f"/public/media/download/{key}"
 
     def ensure_base_path(self) -> None:
         """Создать базовую папку если не существует."""

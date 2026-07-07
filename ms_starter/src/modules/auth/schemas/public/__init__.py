@@ -2,7 +2,6 @@
 
 from .auth import (
     ChangePasswordRequest,
-    DeleteAccountRequest,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
@@ -13,5 +12,4 @@ __all__ = [
     "LoginRequest",
     "TokenResponse",
     "ChangePasswordRequest",
-    "DeleteAccountRequest",
 ]

@@ -11,13 +11,13 @@
 
 ## Auth
 
-### POST /auth/register
+### POST /public/auth/register
 
 Регистрация нового пользователя. Создаёт учётную запись авторизации и возвращает JWT-токен.
 
 Поддерживает регистрацию по **email**, **телефону** ИЛИ **telegram username**.
 
-Профиль пользователя создаётся **отдельным запросом** `POST /users/`.
+Профиль пользователя создаётся **отдельным запросом** `POST /public/users/`.
 
 **Тело запроса:**
 
@@ -78,7 +78,7 @@
 
 ---
 
-### POST /auth/login
+### POST /public/auth/login
 
 Авторизация пользователя. Проверяет identifier (email, телефон или telegram username) и пароль, возвращает JWT-токен.
 
@@ -136,7 +136,7 @@
 
 > Все эндпоинты требуют авторизацию: `Authorization: Bearer <token>`
 
-### POST /users/
+### POST /public/users/
 
 Создание профиля пользователя. `auth_id` берётся из JWT-токена, а не из тела запроса.
 
@@ -183,7 +183,7 @@
 
 ---
 
-### GET /users/me
+### GET /public/users/me
 
 Получение профиля текущего пользователя.
 
@@ -210,7 +210,7 @@
 
 ---
 
-### PATCH /users/me
+### PATCH /public/users/me
 
 Обновление профиля текущего пользователя (partial update). Обновляются только переданные поля.
 
@@ -255,7 +255,7 @@
 
 ---
 
-### DELETE /users/me
+### DELETE /public/users/me
 
 Удаление профиля текущего пользователя.
 
@@ -272,11 +272,11 @@
 ## Типичный сценарий
 
 ```
-1. POST /auth/register     → получаем JWT-токен
-2. POST /users/            → создаём профиль (с токеном из п.1)
-3. GET  /users/me          → получаем профиль
-4. PATCH /users/me         → обновляем профиль
-5. DELETE /users/me        → удаляем профиль
+1. POST /public/auth/register     → получаем JWT-токен
+2. POST /public/users/            → создаём профиль (с токеном из п.1)
+3. GET  /public/users/me          → получаем профиль
+4. PATCH /public/users/me         → обновляем профиль
+5. DELETE /public/users/me        → удаляем профиль
 ```
 
 ---
@@ -285,7 +285,7 @@
 
 > Все эндпоинты требуют авторизацию: `Authorization: Bearer <token>`
 
-### POST /telegram-clients/auth/phone
+### POST /telegram-clients/public/auth/phone
 
 Шаг 1 авторизации: отправка номера телефона для получения SMS-кода.
 
@@ -312,7 +312,7 @@
 
 ---
 
-### POST /telegram-clients/auth/code
+### POST /telegram-clients/public/auth/code
 
 Шаг 2 авторизации: ввод SMS-кода.
 
@@ -356,7 +356,7 @@
 
 ---
 
-### POST /telegram-clients/auth/password
+### POST /telegram-clients/public/auth/password
 
 Шаг 3 авторизации: ввод пароля облачного шифрования (2FA).
 
@@ -495,9 +495,9 @@
 ## Типичный сценарий (Telegram)
 
 ```
-1. POST /telegram-clients/auth/phone   → отправляем номер
-2. POST /telegram-clients/auth/code    → вводим SMS-код
-3. POST /telegram-clients/auth/password → вводим 2FA (если нужно)
+1. POST /telegram-clients/public/auth/phone   → отправляем номер
+2. POST /telegram-clients/public/auth/code    → вводим SMS-код
+3. POST /telegram-clients/public/auth/password → вводим 2FA (если нужно)
 4. GET  /telegram-clients/             → список аккаунтов
 5. GET  /telegram-clients/{id}/chats   → список чатов
 6. GET  /telegram-clients/{id}/chats/{chat_id}/messages → сообщения
@@ -511,7 +511,7 @@
 > Эндпоинты шаблонов и истории требуют авторизацию: `Authorization: Bearer <token>`
 > История доступна только администраторам (role=admin)
 
-### POST /notifications/templates/
+### POST /public/notifications/templates/
 
 Создать шаблон уведомления.
 
@@ -539,7 +539,7 @@
 
 ---
 
-### GET /notifications/templates/
+### GET /public/notifications/templates/
 
 Список шаблонов.
 
@@ -554,7 +554,7 @@
 
 ---
 
-### GET /notifications/templates/{id}
+### GET /public/notifications/templates/{id}
 
 Получить шаблон по ID.
 
@@ -568,7 +568,7 @@
 
 ---
 
-### PATCH /notifications/templates/{id}
+### PATCH /public/notifications/templates/{id}
 
 Обновить шаблон (partial update).
 
@@ -576,7 +576,7 @@
 
 ---
 
-### DELETE /notifications/templates/{id}
+### DELETE /public/notifications/templates/{id}
 
 Удалить шаблон.
 
@@ -584,7 +584,7 @@
 
 ---
 
-### GET /notifications/history/
+### GET /public/notifications/history/
 
 История уведомлений. **Только для администраторов.**
 
@@ -603,7 +603,7 @@
 
 > Роуты без авторизации. Доступ ограничен network-level (Docker/k8s).
 
-### GET /internal/users/
+### GET /internal/public/users/
 
 Получить пользователей с фильтрацией (для межмодульного взаимодействия).
 
@@ -632,9 +632,9 @@
 **Примеры:**
 
 ```
-GET /internal/users/?filters=auth_id+eq+550e8400-...
-GET /internal/users/?filters=email+eq+test@test.com
-GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
+GET /internal/public/users/?filters=auth_id+eq+550e8400-...
+GET /internal/public/users/?filters=email+eq+test@test.com
+GET /internal/public/users/?filters=auth_id+eq+...&filters=email+eq+...
 ```
 
 **Ответ 200:** list[UserRead]
@@ -643,10 +643,10 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ## Media
 
-> Публичные эндпоинты `/media/` требуют авторизацию для upload/delete.
-> Внутренние эндпоинты `/internal/media/` — без авторизации (network-level доступ).
+> Публичные эндпоинты `/public/media/` требуют авторизацию для upload/delete.
+> Внутренние эндпоинты `/internal/public/media/` — без авторизации (network-level доступ).
 
-### POST /media/
+### POST /public/media/
 
 Загрузить файл. Требуется авторизация.
 
@@ -669,7 +669,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
   "size_bytes": 102400,
   "storage_key": "ab/cd/550e8400-e29b-41d4-a716-446655440000.pdf",
   "is_public": true,
-  "url": "/media/550e8400-e29b-41d4-a716-446655440000"
+  "url": "/public/media/550e8400-e29b-41d4-a716-446655440000"
 }
 ```
 
@@ -682,7 +682,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ---
 
-### GET /media/{file_id}
+### GET /public/media/{file_id}
 
 Получить метаданные файла.
 
@@ -696,7 +696,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ---
 
-### GET /media/{file_id}/download
+### GET /public/media/{file_id}/download
 
 Скачать файл (потоком). Доступен только для файлов с `is_public=true`.
 
@@ -714,7 +714,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ---
 
-### DELETE /media/{file_id}
+### DELETE /public/media/{file_id}
 
 Удалить файл. Требуется авторизация.
 
@@ -733,7 +733,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 > Эндпоинты без авторизации. Доступ ограничен network-level.
 
-### POST /internal/media/
+### POST /internal/public/media/
 
 Загрузить файл (без проверки авторизации и is_public).
 
@@ -750,7 +750,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ---
 
-### GET /internal/media/{file_id}
+### GET /internal/public/media/{file_id}
 
 Получить метаданные файла (без проверки is_public).
 
@@ -758,7 +758,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ---
 
-### GET /internal/media/{file_id}/download
+### GET /internal/public/media/{file_id}/download
 
 Скачать файл (потоком, без проверки is_public).
 
@@ -769,7 +769,7 @@ GET /internal/users/?filters=auth_id+eq+...&filters=email+eq+...
 
 ---
 
-### DELETE /internal/media/{file_id}
+### DELETE /internal/public/media/{file_id}
 
 Удалить файл (без проверки авторизации).
 
@@ -816,7 +816,7 @@ client = BaseHTTPClient(base_url="http://localhost:8000/internal", timeout=30.0)
 from src.core.clients.base import BaseHTTPClient
 
 client = BaseHTTPClient()
-response = await client.get("/users/", params={"filters": "auth_id+eq+uuid"})
+response = await client.get("/public/users/", params={"filters": "auth_id+eq+uuid"})
 ```
 
 ---
@@ -842,7 +842,7 @@ response = await client.get("/users/", params={"filters": "auth_id+eq+uuid"})
 
 **Внутренний запрос:**
 ```
-GET /internal/users/?filters=auth_id+eq+{auth_id}
+GET /internal/public/users/?filters=auth_id+eq+{auth_id}
 ```
 
 **Пример:**
@@ -901,7 +901,7 @@ class NotificationService:
 
 **Внутренний запрос:**
 ```
-POST /internal/media/
+POST /internal/public/media/
 Content-Type: multipart/form-data
 ```
 
@@ -938,7 +938,7 @@ if file_id:
 
 **Внутренний запрос:**
 ```
-GET /internal/media/{file_id}/download
+GET /internal/public/media/{file_id}/download
 ```
 
 **Пример:**
@@ -962,7 +962,7 @@ if file_data:
 
 **Внутренний запрос:**
 ```
-DELETE /internal/media/{file_id}
+DELETE /internal/public/media/{file_id}
 ```
 
 **Пример:**

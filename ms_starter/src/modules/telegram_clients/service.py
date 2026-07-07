@@ -150,9 +150,11 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
     async def get_accounts(
         self, session: AsyncSession, auth_id: uuid.UUID,
         filters: list[Filter] | None = None,
-    ) -> list[TelegramAccount]:
-        """Получить все Telegram-аккаунты пользователя с фильтрацией."""
-        return await self.repository.get_by_auth_id(session, auth_id, filters)
+        skip: int = 0,
+        limit: int = 100,
+    ) -> tuple[list[TelegramAccount], int]:
+        """Получить все Telegram-аккаунты пользователя с фильтрацией и пагинацией."""
+        return await self.repository.get_by_auth_id(session, auth_id, filters, skip, limit)
 
     async def delete_account(
         self, session: AsyncSession, account_id: uuid.UUID, auth_id: uuid.UUID
@@ -185,14 +187,15 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         )
 
     async def get_chats(
-        self, session: AsyncSession, account_id: uuid.UUID, auth_id: uuid.UUID
+        self, session: AsyncSession, account_id: uuid.UUID,
+        auth_id: uuid.UUID, limit: int = 100
     ) -> list[dict]:
         """Получить все чаты аккаунта из Telegram API."""
         account = await self._get_user_account(session, account_id, auth_id)
         if not account.is_connected:
             raise ConflictError(detail="Аккаунт не подключён")
 
-        return await self.client_manager.get_chats(account_id)
+        return await self.client_manager.get_chats(account_id, limit)
 
     async def get_messages(
         self,
@@ -201,6 +204,7 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         chat_id: int,
         auth_id: uuid.UUID,
         limit: int = 50,
+        offset_id: int = 0,
     ) -> list[dict]:
         """Получить сообщения чата из Telegram API (on-demand)."""
         account = await self._get_user_account(session, account_id, auth_id)
@@ -208,7 +212,7 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
             raise ConflictError(detail="Аккаунт не подключён")
 
         return await self.client_manager.get_messages(
-            account_id, chat_id, limit
+            account_id, chat_id, limit=limit, offset_id=offset_id
         )
 
     async def _get_user_account(

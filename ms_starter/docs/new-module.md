@@ -236,6 +236,7 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.dependencies import get_current_user, get_db_session
+from src.modules.my_module.dependencies import get_my_entity_service
 from src.modules.my_module.schemas.api import MyEntityCreate, MyEntityRead
 from src.modules.my_module.service import MyEntityService
 
@@ -259,9 +260,20 @@ async def create_entity(
 
 ---
 
-## Шаг 10. Зарегистрируйте зависимости (`core/dependencies.py`)
+## Шаг 10. Создайте файл зависимостей (`dependencies.py`)
+
+Создайте `src/modules/<module_name>/dependencies.py` — **не в `core/dependencies.py`**:
 
 ```python
+"""
+DI-зависимости модуля <module_name>.
+
+Фабрики для внедрения сервиса через FastAPI Depends.
+"""
+
+from fastapi import Depends
+from src.bus.interface import MessageBus
+from src.bus.providers import get_message_bus
 from src.modules.my_module.repository import MyEntityRepository
 from src.modules.my_module.service import MyEntityService
 
@@ -276,6 +288,11 @@ def get_my_entity_service(
 ) -> MyEntityService:
     return MyEntityService(repository=repo, message_bus=bus)
 ```
+
+**Почему в модуле, а не в `core/dependencies.py`?**
+- Модули изолированы — ядро не знает о модулях
+- При выносе в микросервис — `dependencies.py` переезжает вместе с модулем
+- `src/core/dependencies.py` содержит только **общие** зависимости (БД, JWT)
 
 ---
 

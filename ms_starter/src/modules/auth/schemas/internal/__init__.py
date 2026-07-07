@@ -4,8 +4,8 @@ from .auth import (
     AuthCreate,
     AuthRead,
     AuthUpdate,
-    ChangePasswordInternalRequest,
-    DeleteAccountInternalRequest,
+    ChangePasswordRequest,
+    DeleteAccountRequest,
     VerifyTokenRequest,
     VerifyTokenResponse,
 )
@@ -14,8 +14,8 @@ __all__ = [
     "AuthRead",
     "AuthCreate",
     "AuthUpdate",
-    "ChangePasswordInternalRequest",
-    "DeleteAccountInternalRequest",
+    "ChangePasswordRequest",
+    "DeleteAccountRequest",
     "VerifyTokenRequest",
     "VerifyTokenResponse",
 ]

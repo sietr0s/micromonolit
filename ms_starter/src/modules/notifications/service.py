@@ -59,8 +59,8 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
     async def get_templates(
         self, session: AsyncSession, skip: int = 0, limit: int = 100,
         filters: list[Filter] | None = None,
-    ) -> list[NotificationTemplate]:
-        """Получить список шаблонов с фильтрацией."""
+    ) -> tuple[list[NotificationTemplate], int]:
+        """Получить список шаблонов с фильтрацией и пагинацией."""
         return await self.repository.get_list(session, filters, skip, limit)
 
     async def update_template(
@@ -85,8 +85,8 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
     async def get_history(
         self, session: AsyncSession, skip: int = 0, limit: int = 50,
         filters: list[Filter] | None = None,
-    ) -> list[NotificationLog]:
-        """Получить историю уведомлений с фильтрацией (для администраторов)."""
+    ) -> tuple[list[NotificationLog], int]:
+        """Получить историю уведомлений с фильтрацией и пагинацией."""
         return await self.log_repo.get_list(session, filters, skip, limit)
 
     # --- Отправка ---

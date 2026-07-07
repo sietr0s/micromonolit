@@ -243,3 +243,49 @@ file_id = await media_client.upload_media_to_storage(...)
 - Упрощение тестирования
 
 Модуль `media` спроектирован как независимый сервис — файлы не имеют владельца (`auth_id`), доступ контролируется через `is_public` (публичный доступ) или network-level (внутренний API).
+
+## Шина сообщений
+
+### Провайдеры (`src/bus/providers.py`)
+
+Отдельный модуль для инициализации шины — **без циклических зависимостей**:
+
+```python
+# src/bus/providers.py
+from src.bus.interface import MessageBus
+from src.core.config import settings
+
+
+def get_message_bus() -> MessageBus:
+    """Создаёт экземпляр продюсера на основе конфигурации."""
+    if settings.MESSAGE_BUS == "kafka":
+        from src.bus.kafka.producer import KafkaProducerBus
+        return KafkaProducerBus()
+    from src.bus.in_memory.producer import InMemoryProducer
+    return InMemoryProducer()
+```
+
+**Зачем?**
+- `main.py` и `dependencies.py` используют один провайдер — нет дублирования
+- При переключении с in-memory на Kafka — меняется только `providers.py`
+- Циклические зависимости устранены: `main.py` → `providers.py` → `dependencies.py`
+
+## DI-зависимости
+
+### Модульные зависимости (`src/modules/*/dependencies.py`)
+
+Каждый модуль регистрирует свои зависимости **внутри себя**:
+
+```
+src/modules/
+├── auth/dependencies.py          # get_auth_service()
+├── users/dependencies.py         # get_user_service()
+├── telegram_clients/dependencies.py  # get_telegram_client_service()
+├── notifications/dependencies.py # get_notification_service()
+├── media/dependencies.py         # get_media_service()
+```
+
+**Ядро (`src/core/dependencies.py`)** содержит только **общие** зависимости:
+- `get_db_session()` — сессия БД
+- `get_current_user()` / `get_current_admin()` — JWT-авторизация
+- `get_users_client()` / `get_media_client()` — клиенты для межмодульного взаимодействия

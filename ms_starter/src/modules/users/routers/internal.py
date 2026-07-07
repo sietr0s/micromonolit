@@ -12,8 +12,10 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.filters import parse_filters
-from src.core.dependencies import get_db_session, get_user_service
+from src.base.schemas import PaginatedResponse
+from src.core.dependencies import get_db_session
 from src.core.exceptions import NotFoundError
+from src.modules.users.dependencies import get_user_service
 from src.modules.users.schemas.internal import (
     TelegramCreate,
     TelegramRead,
@@ -28,16 +30,16 @@ router = APIRouter()
 
 @router.get(
     "/",
-    response_model=list[UserRead],
+    response_model=PaginatedResponse[UserRead],
     summary="[Internal] Получить пользователей с фильтрацией",
 )
 async def get_users(
     filters: list[str] = Query(default_factory=list, description="field+operator+value"),
-    skip: int = Query(default=0, ge=0),
+    page: int = Query(default=1, ge=1),
     limit: int = Query(default=100, ge=1, le=500),
     session: AsyncSession = Depends(get_db_session),
     user_service: UserService = Depends(get_user_service),
-) -> list[UserRead]:
+) -> PaginatedResponse:
     """
     Внутренний эндпоинт для межмодульного взаимодействия.
 
@@ -45,7 +47,9 @@ async def get_users(
     Операторы: eq, ne, gt, ge, lt, le, like, ilike, in.
     """
     parsed = parse_filters(filters)
-    return await user_service.get_users(session, parsed, skip, limit)
+    skip = (page - 1) * limit
+    users, total = await user_service.get_users(session, parsed, skip, limit)
+    return PaginatedResponse.from_list(users, total, page=page, page_size=limit)
 
 
 @router.post(

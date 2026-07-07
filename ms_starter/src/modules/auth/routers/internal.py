@@ -11,7 +11,8 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.dependencies import get_auth_service, get_db_session
+from src.core.dependencies import get_db_session
+from src.modules.auth.dependencies import get_auth_service
 from src.modules.auth.schemas.internal import (
     AuthCreate,
     AuthRead,

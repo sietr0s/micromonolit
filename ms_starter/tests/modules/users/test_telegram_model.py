@@ -81,22 +81,37 @@ class TestTelegramModel:
         self, db_session: AsyncSession, telegram_data: dict, existing_user_profile: User
     ):
         """Связь Telegram один-к-одному с User."""
+        from sqlalchemy import select
+        from sqlalchemy.orm import selectinload
+
         telegram = Telegram(**telegram_data)
         db_session.add(telegram)
-        await db_session.commit()
+        await db_session.flush()  # Получаем ID до коммита
 
-        # Устанавливаем связь
+        # Устанавливаем связь - объект уже в сессии, просто меняем атрибут
         existing_user_profile.telegram_id = telegram.id
+
         await db_session.commit()
 
-        await db_session.refresh(existing_user_profile)
-        await db_session.refresh(telegram)
+        # Проверяем связь с обеих сторон через явный запрос с подгрузкой relationship
+        result = await db_session.execute(
+            select(User)
+            .options(selectinload(User.telegram))
+            .where(User.id == existing_user_profile.id)
+        )
+        user_with_telegram = result.unique().scalar_one()
 
-        # Проверяем связь с обеих сторон
-        assert existing_user_profile.telegram is not None
-        assert existing_user_profile.telegram.id == telegram.id
-        assert telegram.user is not None
-        assert telegram.user.id == existing_user_profile.id
+        result = await db_session.execute(
+            select(Telegram)
+            .options(selectinload(Telegram.user))
+            .where(Telegram.id == telegram.id)
+        )
+        telegram_with_user = result.unique().scalar_one()
+
+        assert user_with_telegram.telegram is not None
+        assert user_with_telegram.telegram.id == telegram.id
+        assert telegram_with_user.user is not None
+        assert telegram_with_user.user.id == existing_user_profile.id
 
     async def test_user_without_telegram(
         self, db_session: AsyncSession, existing_user_profile: User

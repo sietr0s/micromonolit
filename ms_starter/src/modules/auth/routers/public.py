@@ -10,17 +10,17 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.dependencies import get_auth_service, get_current_user, get_db_session
+from src.core.dependencies import get_current_user, get_db_session
+from src.modules.auth.dependencies import get_auth_service
 from src.modules.auth.schemas.public import (
     ChangePasswordRequest,
-    DeleteAccountRequest,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
 )
 from src.modules.auth.service import AuthService
 
-router = APIRouter()
+router = APIRouter(prefix="/public/auth")
 
 
 @router.post(
@@ -77,10 +77,11 @@ async def change_password(
     summary="Удаление учётной записи",
 )
 async def delete_account(
-    data: DeleteAccountRequest,
     auth_id: uuid.UUID = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> None:
-    """Удалить учётную запись текущего пользователя (каскадное удаление профиля)."""
-    await auth_service.delete_account(session, auth_id, data.password)
+    """Удалить учётную запись текущего пользователя (каскадное удаление профиля).
+
+    Без пароля — удаление по JWT (auth_id)."""
+    await auth_service.delete_account(session, auth_id)

@@ -136,9 +136,10 @@ class TestTelegramAccountRepository:
             "phone": "+79001111111",
             "session_file": "/tmp/s1",
         })
-        results = await tg_repository.get_by_auth_id(db_session, existing_auth_id)
+        results, total = await tg_repository.get_by_auth_id(db_session, existing_auth_id)
         assert len(results) == 1
         assert results[0].phone == "+79001111111"
+        assert total == 1
 
     async def test_get_by_auth_id_empty(
         self,
@@ -146,8 +147,9 @@ class TestTelegramAccountRepository:
         tg_repository: TelegramAccountRepository,
     ):
         """Пустой результат при поиске несуществующего auth_id."""
-        results = await tg_repository.get_by_auth_id(db_session, uuid.uuid4())
+        results, total = await tg_repository.get_by_auth_id(db_session, uuid.uuid4())
         assert len(results) == 0
+        assert total == 0
 
     async def test_get_connected_accounts(
         self,
@@ -192,9 +194,10 @@ class TestTelegramClientServiceGetAccounts:
             "phone": "+79004444444",
             "session_file": "/tmp/s4",
         })
-        accounts = await tg_service.get_accounts(db_session, existing_auth_id)
+        accounts, total = await tg_service.get_accounts(db_session, existing_auth_id)
         assert len(accounts) == 1
         assert accounts[0].phone == "+79004444444"
+        assert total == 1
 
     async def test_get_accounts_other_user_empty(
         self,
@@ -210,8 +213,9 @@ class TestTelegramClientServiceGetAccounts:
             "phone": "+79005555555",
             "session_file": "/tmp/s5",
         })
-        accounts = await tg_service.get_accounts(db_session, other_auth_id)
+        accounts, total = await tg_service.get_accounts(db_session, other_auth_id)
         assert len(accounts) == 0
+        assert total == 0
 
 
 class TestTelegramClientServiceDeleteAccount:
