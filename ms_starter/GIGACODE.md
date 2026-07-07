@@ -29,13 +29,27 @@
 src/
 ├── base/                        # Базовые абстракции (model, repository, service)
 ├── core/                        # Ядро (config, database, security, exceptions, clients)
-├── bus/                         # Шина сообщений (interface, in_memory, kafka)
+├── bus/                         # Шина сообщений (interface, in_memory, kafka, providers)
 └── modules/                     # Бизнес-модули
     ├── auth/                    # Регистрация, вход, JWT
+    │   └── dependencies.py      # DI-зависимости модуля
     ├── users/                   # Профили пользователей
+    │   └── dependencies.py      # DI-зависимости модуля
     ├── telegram_clients/        # Telegram-аккаунты, сообщения
+    │   └── dependencies.py      # DI-зависимости модуля
     ├── notifications/           # Шаблоны, отправка email
-    └── media/                   # Загрузка/скачивание файлов
+    │   └── dependencies.py      # DI-зависимости модуля
+    ├── media/                   # Загрузка/скачивание файлов
+    │   └── dependencies.py      # DI-зависимости модуля
+    ├── job_bot/                 # Telegram-бот (aiogram): шлюз сообщений
+    │   ├── bot.py               # Создание Bot/Dispatcher
+    │   ├── service.py           # Отправка сообщений через бота
+    │   └── handlers.py          # Подписка на шину (входящие/исходящие)
+    └── job_matcher/             # Бизнес-логика подбора вакансий
+        ├── models.py            # Subscription, JobOffer
+        ├── repository.py        # Репозиторий подписок
+        ├── service.py           # JobMatcherService
+        └── handlers.py          # Обработчики шины
 ```
 
 ## Building and Running
@@ -195,9 +209,10 @@ async def test_get_profile_not_found(db_session: AsyncSession):
 7. Создать `router.py` — HTTP роуты (публичные)
 8. Создать `internal.py` — HTTP роуты (внутренние, если нужно)
 9. Создать `handlers.py` — обработчики событий шины
-10. Зарегистрировать топики в `src/core/bus_topics.py`
-11. Подключить роутер в `src/main.py`
-12. Зарегистрировать обработчики шины в `src/main.py`
+10. **Создать `dependencies.py`** — DI-фабрики модуля (не в `core/dependencies.py`)
+11. Зарегистрировать топики в `src/core/bus_topics.py`
+12. Подключить роутер в `src/main.py`
+13. Зарегистрировать обработчики шины в `src/main.py`
 
 ## Important Notes
 
