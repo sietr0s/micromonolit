@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 class TelegramRead(BaseModel):
     """Чтение Telegram-профиля."""
+
     id: uuid.UUID
     telegram_id: str
     telegram_username: str | None = None
@@ -23,6 +24,7 @@ class TelegramRead(BaseModel):
 
 class TelegramCreate(BaseModel):
     """Создание Telegram-профиля (internal)."""
+
     telegram_id: str = Field(..., min_length=1, max_length=50)
     telegram_username: str | None = Field(default=None, max_length=100)
     telegram_first_name: str | None = Field(default=None, max_length=100)
@@ -31,6 +33,7 @@ class TelegramCreate(BaseModel):
 
 class TelegramUpdate(BaseModel):
     """Обновление Telegram-профиля (internal)."""
+
     telegram_username: str | None = Field(default=None, max_length=100)
     telegram_first_name: str | None = Field(default=None, max_length=100)
     telegram_last_name: str | None = Field(default=None, max_length=100)

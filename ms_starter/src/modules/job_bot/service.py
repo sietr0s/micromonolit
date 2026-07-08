@@ -59,9 +59,7 @@ class BotService:
                 text[:50],
             )
         except Exception:
-            logger.exception(
-                "Ошибка при отправке сообщения в чат %s", chat_id
-            )
+            logger.exception("Ошибка при отправке сообщения в чат %s", chat_id)
 
     async def send_offer(
         self,

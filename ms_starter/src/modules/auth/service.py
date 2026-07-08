@@ -70,11 +70,14 @@ class AuthService(BaseService[AuthRepository]):
 
         # Хэшируем пароль и создаём учётную запись
         hashed_pw = hash_password(data["password"])
-        account = await self.repository.create(session, {
-            "identifier": data["identifier"],
-            "identifier_type": data["identifier_type"],
-            "hashed_password": hashed_pw,
-        })
+        account = await self.repository.create(
+            session,
+            {
+                "identifier": data["identifier"],
+                "identifier_type": data["identifier_type"],
+                "hashed_password": hashed_pw,
+            },
+        )
 
         # Публикуем событие о регистрации
         event = UserRegistered(
@@ -108,11 +111,14 @@ class AuthService(BaseService[AuthRepository]):
             )
 
         hashed_pw = hash_password(data["password"])
-        account = await self.repository.create(session, {
-            "identifier": data["identifier"],
-            "identifier_type": data["identifier_type"],
-            "hashed_password": hashed_pw,
-        })
+        account = await self.repository.create(
+            session,
+            {
+                "identifier": data["identifier"],
+                "identifier_type": data["identifier_type"],
+                "hashed_password": hashed_pw,
+            },
+        )
 
         return account.id
 

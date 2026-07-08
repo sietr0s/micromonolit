@@ -72,7 +72,6 @@ class LocalStorage:
         """
         import asyncio
 
-
         file_path = self._full_path(key)
         if not file_path.exists():
             return
@@ -89,9 +88,7 @@ class LocalStorage:
         file_size = file_path.stat().st_size
         offset = 0
         while offset < file_size:
-            chunk = await loop.run_in_executor(
-                None, read_chunk, offset, CHUNK_SIZE
-            )
+            chunk = await loop.run_in_executor(None, read_chunk, offset, CHUNK_SIZE)
             if not chunk:
                 break
             yield chunk

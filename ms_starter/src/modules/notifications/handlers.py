@@ -24,9 +24,7 @@ async def _resolve_email(auth_id: uuid.UUID) -> str | None:
     return await client.resolve_email_by_auth_id(auth_id)
 
 
-def register_handlers(
-    bus: MessageBus, notification_service_factory
-) -> None:
+def register_handlers(bus: MessageBus, notification_service_factory) -> None:
     """
     Регистрация обработчиков событий на шину.
 

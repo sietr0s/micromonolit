@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 
 class RegisterRequest(BaseModel):
     """Запрос на регистрацию нового пользователя."""
+
     identifier: str
     identifier_type: Literal["email", "phone", "telegram"]
     password: str = Field(min_length=8)
@@ -36,8 +37,7 @@ class RegisterRequest(BaseModel):
                 raise ValueError("Telegram username должен быть от 5 до 32 символов")
             if not username.replace("_", "").isalnum():
                 raise ValueError(
-                    "Telegram username может содержать только буквы, "
-                    "цифры и подчеркивание"
+                    "Telegram username может содержать только буквы, цифры и подчеркивание"
                 )
             if username[0].isdigit():
                 raise ValueError("Telegram username не может начинаться с цифры")
@@ -46,17 +46,20 @@ class RegisterRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     """Запрос на авторизацию."""
+
     identifier: str
     password: str
 
 
 class TokenResponse(BaseModel):
     """Ответ с JWT-токеном."""
+
     access_token: str
     token_type: str = "bearer"
 
 
 class ChangePasswordRequest(BaseModel):
     """Запрос на смену пароля."""
+
     current_password: str
     new_password: str = Field(min_length=8)

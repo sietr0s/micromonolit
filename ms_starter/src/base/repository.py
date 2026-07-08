@@ -7,7 +7,8 @@
 не меняя сервисный слой.
 """
 
-from typing import Generic, Sequence, TypeVar
+from collections.abc import Sequence
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel as PydanticModel
 from sqlalchemy import func, select
@@ -31,9 +32,7 @@ class BaseRepository(Generic[ModelType]):
     def __init__(self, model: type[ModelType]):
         self.model = model
 
-    async def get_by_id(
-        self, session: AsyncSession, id: object
-    ) -> ModelType | None:
+    async def get_by_id(self, session: AsyncSession, id: object) -> ModelType | None:
         """Получить сущность по первичному ключу."""
         return await session.get(self.model, id)
 
@@ -83,9 +82,7 @@ class BaseRepository(Generic[ModelType]):
         result = await session.execute(stmt)
         return result.scalars().all(), total
 
-    async def create(
-        self, session: AsyncSession, data: dict | PydanticModel
-    ) -> ModelType:
+    async def create(self, session: AsyncSession, data: dict | PydanticModel) -> ModelType:
         """
         Создать новую сущность.
 
@@ -129,9 +126,7 @@ class BaseRepository(Generic[ModelType]):
         await session.refresh(db_obj)
         return db_obj
 
-    async def delete(
-        self, session: AsyncSession, db_obj: ModelType
-    ) -> None:
+    async def delete(self, session: AsyncSession, db_obj: ModelType) -> None:
         """Удалить сущность из БД."""
         await session.delete(db_obj)
         await session.commit()

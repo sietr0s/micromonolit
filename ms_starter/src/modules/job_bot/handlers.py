@@ -61,11 +61,11 @@ def register_incoming_handlers(bus: MessageBus) -> None:
 
         if command == "/start":
             logger.info("Команда /start от chat_id=%s", chat_id)
+            # ✅ Публикуем исходящее сообщение с приветствием
             await bus.publish(
-                BusTopics.BOT_MESSAGE_INCOMING,
+                BusTopics.BOT_MESSAGE_OUTGOING,
                 {
                     "chat_id": chat_id,
-                    "text": text,
-                    "command": command,
+                    "text": "Добро пожаловать! Я бот для поиска вакансий.",
                 },
             )

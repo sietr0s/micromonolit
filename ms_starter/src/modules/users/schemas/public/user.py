@@ -17,6 +17,7 @@ class UserCreate(BaseModel):
     auth_id НЕ входит в схему — он пробрасывается из JWT-токена.
     Все остальные поля профиля опциональны.
     """
+
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     avatar_url: str | None = Field(default=None, max_length=500)
@@ -25,6 +26,7 @@ class UserCreate(BaseModel):
 
 class UserRead(BaseModel):
     """Схема чтения профиля пользователя."""
+
     id: uuid.UUID
     auth_id: uuid.UUID
     first_name: str | None = None
@@ -45,6 +47,7 @@ class UserUpdate(BaseModel):
     exclude_unset=True в сервисе гарантирует, что неуказанные
     поля не будут перезаписаны None-значениями.
     """
+
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     avatar_url: str | None = Field(default=None, max_length=500)

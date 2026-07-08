@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 class AccountRead(BaseModel):
     """Схема чтения Telegram-аккаунта."""
+
     id: uuid.UUID
     auth_id: uuid.UUID
     phone: str

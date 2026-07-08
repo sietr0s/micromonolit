@@ -9,6 +9,7 @@ from .media import MediaItem
 
 class MessageRead(BaseModel):
     """Схема чтения сообщения из Telegram API."""
+
     id: int
     chat_id: int
     sender_id: int | None = None

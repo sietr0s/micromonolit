@@ -7,12 +7,14 @@ from enum import StrEnum
 
 class NotificationChannel(StrEnum):
     """Типы каналов уведомлений."""
+
     EMAIL = "email"
     SMS = "sms"
 
 
 class NotificationStatus(StrEnum):
     """Статусы отправки уведомлений."""
+
     PENDING = "pending"
     SENT = "sent"
     FAILED = "failed"

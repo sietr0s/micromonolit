@@ -10,10 +10,10 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.database import get_session
-from src.modules.users.repository import UserRepository, TelegramRepository
-from src.modules.users.service import UserService
 from src.bus.in_memory.producer import InMemoryProducer
+from src.core.database import get_session
+from src.modules.users.repository import TelegramRepository, UserRepository
+from src.modules.users.service import UserService
 
 logger = logging.getLogger(__name__)
 
@@ -101,12 +101,8 @@ class UsersClient:
                 return True
 
             async for s in get_session():
-                await self._user_service.create_user_profile(
-                    s, auth_id, {"first_name": first_name}
-                )
+                await self._user_service.create_user_profile(s, auth_id, {"first_name": first_name})
                 return True
         except Exception:
-            logger.exception(
-                "Ошибка при создании профиля для auth_id: %s", auth_id
-            )
+            logger.exception("Ошибка при создании профиля для auth_id: %s", auth_id)
             return False

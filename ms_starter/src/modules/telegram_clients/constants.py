@@ -7,6 +7,7 @@ from enum import StrEnum
 
 class TgAuthStatus(StrEnum):
     """Статусы авторизации в Telegram."""
+
     CODE_SENT = "code_sent"
     CONNECTED = "connected"
     TWO_FA_REQUIRED = "2fa_required"
@@ -14,6 +15,7 @@ class TgAuthStatus(StrEnum):
 
 class ChatType(StrEnum):
     """Типы чатов в Telegram."""
+
     PRIVATE = "private"
     GROUP = "group"
     CHANNEL = "channel"
@@ -22,6 +24,7 @@ class ChatType(StrEnum):
 
 class MediaType(StrEnum):
     """Типы медиа в Telegram сообщениях."""
+
     PHOTO = "photo"
     VIDEO = "video"
     VOICE = "voice"

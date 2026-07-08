@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 class UserRead(BaseModel):
     """Схема чтения профиля пользователя (internal)."""
+
     id: uuid.UUID
     auth_id: uuid.UUID
     first_name: str | None = None
@@ -26,6 +27,7 @@ class UserRead(BaseModel):
 
 class UserCreate(BaseModel):
     """Создание профиля пользователя (internal)."""
+
     auth_id: uuid.UUID
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
@@ -35,6 +37,7 @@ class UserCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     """Обновление профиля пользователя (internal)."""
+
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     avatar_url: str | None = Field(default=None, max_length=500)

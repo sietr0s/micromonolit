@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 class AuthRead(BaseModel):
     """Схема чтения учётной записи (для internal API)."""
+
     id: uuid.UUID
     identifier: str
     identifier_type: str
@@ -26,6 +27,7 @@ class AuthRead(BaseModel):
 
 class AuthCreate(BaseModel):
     """Запрос на создание учётной записи (internal)."""
+
     identifier: str
     identifier_type: Literal["email", "phone", "telegram"]
     hashed_password: str
@@ -34,6 +36,7 @@ class AuthCreate(BaseModel):
 
 class AuthUpdate(BaseModel):
     """Запрос на обновление учётной записи (internal)."""
+
     identifier: str | None = None
     identifier_type: Literal["email", "phone", "telegram"] | None = None
     hashed_password: str | None = None
@@ -42,6 +45,7 @@ class AuthUpdate(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     """Запрос на смену пароля (internal, с auth_id в body)."""
+
     auth_id: uuid.UUID
     current_password: str
     new_password: str = Field(min_length=8)
@@ -49,17 +53,20 @@ class ChangePasswordRequest(BaseModel):
 
 class DeleteAccountRequest(BaseModel):
     """Запрос на удаление учётной записи (internal, с auth_id в body)."""
+
     auth_id: uuid.UUID
     password: str
 
 
 class VerifyTokenRequest(BaseModel):
     """Запрос на проверку токена (internal)."""
+
     token: str
 
 
 class VerifyTokenResponse(BaseModel):
     """Ответ с информацией о токене (internal)."""
+
     valid: bool
     auth_id: uuid.UUID | None = None
     identifier: str | None = None

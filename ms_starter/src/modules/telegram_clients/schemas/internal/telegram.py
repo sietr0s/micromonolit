@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 class TelegramAccountCreate(BaseModel):
     """Создание Telegram-аккаунта (internal)."""
+
     auth_id: uuid.UUID
     phone: str
     telegram_id: int | None = None
@@ -19,6 +20,7 @@ class TelegramAccountCreate(BaseModel):
 
 class TelegramAccountRead(BaseModel):
     """Чтение Telegram-аккаунта (internal)."""
+
     id: uuid.UUID
     auth_id: uuid.UUID
     phone: str
@@ -36,6 +38,7 @@ class TelegramAccountRead(BaseModel):
 
 class TelegramAccountUpdate(BaseModel):
     """Обновление Telegram-аккаунта (internal)."""
+
     is_connected: bool | None = None
     first_name: str | None = None
     last_name: str | None = None

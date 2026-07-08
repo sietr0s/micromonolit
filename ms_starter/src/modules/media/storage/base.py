@@ -5,7 +5,8 @@ StorageProvider — Protocol, который реализуют
 конкретные хранилища (LocalStorage, S3Storage).
 """
 
-from typing import AsyncGenerator, Protocol
+from collections.abc import AsyncGenerator
+from typing import Protocol
 
 
 class StorageProvider(Protocol):

@@ -71,10 +71,12 @@ class KafkaProducerBus:
         В Kafka-режиме подписчики регистрируются локально
         для использования в KafkaConsumerRouter.
         """
+
         def decorator(func: Callable) -> Callable:
             self._subscribers[topic].append(func)
             logger.info("Зарегистрирован обработчик %s на топик '%s'", func.__name__, topic)
             return func
+
         return decorator
 
     def get_subscribers(self) -> dict[str, list[Callable]]:

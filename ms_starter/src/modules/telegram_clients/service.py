@@ -65,13 +65,16 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         account_id = uuid.uuid4()
         session_path = self.client_manager._get_session_path(account_id)
 
-        await self.repository.create(session, {
-            "id": account_id,
-            "auth_id": auth_id,
-            "phone": data["phone"],
-            "session_file": session_path,
-            "is_connected": False,
-        })
+        await self.repository.create(
+            session,
+            {
+                "id": account_id,
+                "auth_id": auth_id,
+                "phone": data["phone"],
+                "session_file": session_path,
+                "is_connected": False,
+            },
+        )
 
         # Отправляем код через Telethon
         await self.client_manager.send_code(data["phone"], account_id)
@@ -89,9 +92,7 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         """
         account = await self._get_user_account(session, data["account_id"], auth_id)
 
-        status = await self.client_manager.sign_in_with_code(
-            data["account_id"], data["code"]
-        )
+        status = await self.client_manager.sign_in_with_code(data["account_id"], data["code"])
 
         if status == TgAuthStatus.CONNECTED:
             # Обновляем данные аккаунта из Telegram
@@ -103,9 +104,7 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
                 auth_id=account.auth_id,
                 phone=account.phone,
             )
-            await self.message_bus.publish(
-                BusTopics.TG_ACCOUNT_CONNECTED, event.to_bus_dict()
-            )
+            await self.message_bus.publish(BusTopics.TG_ACCOUNT_CONNECTED, event.to_bus_dict())
 
         return AuthStep2Response(account_id=data["account_id"], status=status)
 
@@ -127,28 +126,30 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
                 auth_id=account.auth_id,
                 phone=account.phone,
             )
-            await self.message_bus.publish(
-                BusTopics.TG_ACCOUNT_CONNECTED, event.to_bus_dict()
-            )
+            await self.message_bus.publish(BusTopics.TG_ACCOUNT_CONNECTED, event.to_bus_dict())
 
         return AuthStep3Response(account_id=data["account_id"])
 
-    async def _update_account_info(
-        self, session: AsyncSession, account: TelegramAccount
-    ) -> None:
+    async def _update_account_info(self, session: AsyncSession, account: TelegramAccount) -> None:
         """Обновляет информацию об аккаунте из Telegram API."""
         me = await self.client_manager.get_me(account.id)
         if me:
-            await self.repository.update(session, account, {
-                "is_connected": True,
-                "first_name": me.get("first_name"),
-                "last_name": me.get("last_name"),
-                "username": me.get("username"),
-                "telegram_id": me.get("telegram_id"),
-            })
+            await self.repository.update(
+                session,
+                account,
+                {
+                    "is_connected": True,
+                    "first_name": me.get("first_name"),
+                    "last_name": me.get("last_name"),
+                    "username": me.get("username"),
+                    "telegram_id": me.get("telegram_id"),
+                },
+            )
 
     async def get_accounts(
-        self, session: AsyncSession, auth_id: uuid.UUID,
+        self,
+        session: AsyncSession,
+        auth_id: uuid.UUID,
         filters: list[Filter] | None = None,
         skip: int = 0,
         limit: int = 100,
@@ -182,13 +183,10 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
             auth_id=account.auth_id,
             reason="deleted",
         )
-        await self.message_bus.publish(
-            BusTopics.TG_ACCOUNT_DISCONNECTED, event.to_bus_dict()
-        )
+        await self.message_bus.publish(BusTopics.TG_ACCOUNT_DISCONNECTED, event.to_bus_dict())
 
     async def get_chats(
-        self, session: AsyncSession, account_id: uuid.UUID,
-        auth_id: uuid.UUID, limit: int = 100
+        self, session: AsyncSession, account_id: uuid.UUID, auth_id: uuid.UUID, limit: int = 100
     ) -> list[dict]:
         """Получить все чаты аккаунта из Telegram API."""
         account = await self._get_user_account(session, account_id, auth_id)
@@ -229,14 +227,10 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
 
     # Методы для работы с настройками
 
-    async def get_settings(
-        self, session: AsyncSession, account_id: uuid.UUID
-    ) -> TelegramSettings:
+    async def get_settings(self, session: AsyncSession, account_id: uuid.UUID) -> TelegramSettings:
         """Получить или создать настройки по умолчанию для аккаунта."""
 
-        settings = await self.settings_repository.get_by_account_id(
-            session, account_id
-        )
+        settings = await self.settings_repository.get_by_account_id(session, account_id)
         if not settings:
             return await self._create_default_settings(session, account_id)
         return settings
@@ -253,31 +247,23 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
             "read_channels": True,
             "whitelist_chat_ids": [],
         }
-        return await self.settings_repository.create(
-            session, default_data
-        )
+        return await self.settings_repository.create(session, default_data)
 
     async def update_settings(
         self, session: AsyncSession, account_id: uuid.UUID, data: dict
     ) -> TelegramSettings:
         """Обновить настройки аккаунта."""
 
-        settings = await self.settings_repository.get_by_account_id(
-            session, account_id
-        )
+        settings = await self.settings_repository.get_by_account_id(session, account_id)
         if not settings:
             return await self._create_default_settings(session, account_id)
 
         update_data = {k: v for k, v in data.items() if v is not None}
         return await self.settings_repository.update(session, settings, update_data)
 
-    async def delete_settings(
-        self, session: AsyncSession, account_id: uuid.UUID
-    ) -> None:
+    async def delete_settings(self, session: AsyncSession, account_id: uuid.UUID) -> None:
         """Удалить настройки аккаунта."""
 
-        settings = await self.settings_repository.get_by_account_id(
-            session, account_id
-        )
+        settings = await self.settings_repository.get_by_account_id(session, account_id)
         if settings:
             await self.settings_repository.delete(session, settings.id)

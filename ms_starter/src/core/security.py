@@ -5,7 +5,7 @@
 и переиспользование в разных модулях.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -37,9 +37,7 @@ def create_access_token(user_id: str, role: str = "user") -> str:
     role — роль пользователя (user/admin).
     exp — время истечения токена.
     """
-    expire = datetime.now(timezone.utc) + timedelta(
-        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-    )
+    expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload = {
         "sub": user_id,
         "role": role,

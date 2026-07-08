@@ -6,7 +6,6 @@
 требующий замены (на HTTP-клиент к другому сервису).
 """
 
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,9 +19,7 @@ class AuthRepository(BaseRepository[Auth]):
     def __init__(self) -> None:
         super().__init__(Auth)
 
-    async def get_by_identifier(
-        self, session: AsyncSession, identifier: str
-    ) -> Auth | None:
+    async def get_by_identifier(self, session: AsyncSession, identifier: str) -> Auth | None:
         """Найти учётную запись по identifier (email или phone). Используется при логине."""
         stmt = select(Auth).where(Auth.identifier == identifier)
         result = await session.execute(stmt)

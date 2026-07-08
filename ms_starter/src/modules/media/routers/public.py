@@ -90,9 +90,7 @@ async def download_file(
     return StreamingResponse(
         stream,
         media_type=stored_file.content_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{stored_file.filename}"'
-        },
+        headers={"Content-Disposition": f'attachment; filename="{stored_file.filename}"'},
     )
 
 

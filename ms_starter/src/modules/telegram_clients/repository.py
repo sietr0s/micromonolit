@@ -19,7 +19,9 @@ class TelegramAccountRepository(BaseRepository[TelegramAccount]):
         super().__init__(TelegramAccount)
 
     async def get_by_auth_id(
-        self, session: AsyncSession, auth_id: uuid.UUID,
+        self,
+        session: AsyncSession,
+        auth_id: uuid.UUID,
         filters: list[Filter] | None = None,
         skip: int = 0,
         limit: int = 100,
@@ -39,9 +41,7 @@ class TelegramAccountRepository(BaseRepository[TelegramAccount]):
         result = await session.execute(stmt)
         return list(result.scalars().all()), total
 
-    async def get_connected_accounts(
-        self, session: AsyncSession
-    ) -> list[TelegramAccount]:
+    async def get_connected_accounts(self, session: AsyncSession) -> list[TelegramAccount]:
         """Получить все подключённые аккаунты (для загрузки при старте)."""
         stmt = select(TelegramAccount).where(TelegramAccount.is_connected.is_(True))
         result = await session.execute(stmt)

@@ -6,7 +6,7 @@
 Метод to_bus_dict() добавляет поле event с именем топика.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
@@ -21,7 +21,7 @@ class BaseEvent(BaseModel):
 
     # Имя события (топик шины) — переопределяется в наследниках
     event_name: str = ""
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     def to_bus_dict(self) -> dict:
         """

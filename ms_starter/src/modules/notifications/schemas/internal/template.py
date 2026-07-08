@@ -11,9 +11,7 @@ class SendNotificationRequest(BaseModel):
     auth_id: uuid.UUID
     template_name: str = Field(..., description="Имя шаблона")
     channel: str = Field(default="email", description="Канал отправки (email, sms, push)")
-    body: dict = Field(
-        default_factory=dict, description="Данные для рендера шаблона"
-    )
+    body: dict = Field(default_factory=dict, description="Данные для рендера шаблона")
     recipient: str | None = Field(
         default=None, description="Получатель (если None - резолвится по auth_id)"
     )

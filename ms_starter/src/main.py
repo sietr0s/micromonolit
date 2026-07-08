@@ -10,6 +10,7 @@ TelegramClientManager, подключает роутеры модулей,
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -22,30 +23,33 @@ from src.bus.kafka.producer import KafkaProducerBus
 from src.core.config import settings
 from src.core.database import engine
 from src.core.exceptions import AppException
+from src.core.telegram_manager import create_telegram_client_manager
 from src.modules.auth.routers import internal_router as auth_internal_router
 from src.modules.auth.routers import public_router as auth_router
+from src.modules.classifier.dependencies import get_classifier_service_factory
+from src.modules.classifier.handlers import (
+    init_default_categories_on_startup,
+)
+from src.modules.classifier.handlers import (
+    register_handlers as register_classifier_handlers,
+)
+from src.modules.classifier.routers import internal_router as classifier_internal_router
+from src.modules.classifier.routers import public_router as classifier_router
 
 # Модуль job_bot — шлюз Telegram
 from src.modules.job_bot.bot import create_bot, create_bot_service, create_dispatcher
+from src.modules.job_matcher.dependencies import get_job_matcher_service_factory
 from src.modules.job_matcher.handlers import (
-    register_offer_handlers as register_matcher_offer_handlers,
-)
-
-# Модуль job_matcher — бизнес-логика
-from src.modules.job_matcher.handlers import (
-    register_start_handlers as register_matcher_start_handlers,
-)
-from src.modules.job_matcher.handlers import (
-    register_subscribe_handlers as register_matcher_subscribe_handlers,
+    register_handlers as register_job_matcher_handlers,
 )
 from src.modules.media.routers import internal_router as media_internal_router
 from src.modules.media.routers import public_router as media_router
+from src.modules.notifications.dependencies import get_notification_service_factory
 from src.modules.notifications.handlers import (
     register_handlers as register_notification_handlers,
 )
 from src.modules.notifications.routers import internal_router as notifications_internal_router
 from src.modules.notifications.routers import public_router as notifications_router
-from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.handlers import (
     register_handlers as register_tg_handlers,
 )
@@ -65,7 +69,7 @@ else:
 
 # TelegramClientManager — singleton для управления Telethon-клиентами.
 # Инициализируется с шиной сообщений для публикации входящих событий.
-client_manager = TelegramClientManager(message_bus=producer)
+client_manager = create_telegram_client_manager(message_bus=producer)
 
 # Регистрация обработчиков событий на шину.
 register_handlers(producer)
@@ -73,48 +77,19 @@ register_handlers(producer)
 register_tg_handlers(producer, client_manager)
 
 # Регистрация обработчиков notifications
-async def _notification_service_factory():
-    """Фабрика (session, service) для обработчиков шины."""
-    from src.core.database import async_session_factory
-    from src.modules.notifications.providers.smtp import SmtpProvider
-    from src.modules.notifications.repository import (
-        NotificationLogRepository,
-        NotificationTemplateRepository,
-    )
-    from src.modules.notifications.service import NotificationService
+register_notification_handlers(producer, get_notification_service_factory)
 
-    async with async_session_factory() as session:
-        service = NotificationService(
-            template_repo=NotificationTemplateRepository(),
-            log_repo=NotificationLogRepository(),
-            provider=SmtpProvider(),
-        )
-        return session, service
+# Регистрация обработчиков classifier (AI-классификация текстов)
+register_classifier_handlers(
+    producer,
+    partial(get_classifier_service_factory, bus=producer),
+)
 
-
-register_notification_handlers(producer, _notification_service_factory)
-
-# Регистрация обработчиков job_matcher (бизнес-логика)
-async def _subscription_service_factory():
-    """Фабрика (session, service) для обработчиков шины job_matcher."""
-    from src.core.database import async_session_factory
-    from src.modules.job_matcher.repository import (
-        JobOfferRepository,
-        SubscriptionRepository,
-    )
-    from src.modules.job_matcher.service import JobMatcherService
-
-    async with async_session_factory() as session:
-        service = JobMatcherService(
-            offer_repo=JobOfferRepository(),
-            sub_repo=SubscriptionRepository(),
-        )
-        return session, service
-
-
-register_matcher_start_handlers(producer, _subscription_service_factory)
-register_matcher_subscribe_handlers(producer, _subscription_service_factory)
-register_matcher_offer_handlers(producer, _subscription_service_factory)
+# Регистрация всех обработчиков job_matcher
+register_job_matcher_handlers(
+    producer,
+    partial(get_job_matcher_service_factory, bus=producer),
+)
 
 # Создание консьюмера с реестром подписчиков от продюсера
 if settings.MESSAGE_BUS == "kafka":
@@ -142,9 +117,14 @@ async def lifespan(app: FastAPI):
     await producer.start()
     await consumer.start()
 
-    # Создаём таблицы (в проде — через Alembic миграции)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # Создаём таблицы только в разработке (в проде — через Alembic миграции)
+    if settings.CREATE_TABLES_ON_STARTUP:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Таблицы БД созданы (режим разработки)")
+
+    # Инициализация категорий по умолчанию
+    await init_default_categories_on_startup()
 
     # Создаём папку для загрузок если LocalStorage
     if settings.MEDIA_STORAGE_PROVIDER == "local":
@@ -196,9 +176,7 @@ async def _restore_tg_sessions() -> None:
     from src.modules.telegram_clients.models import TelegramAccount
 
     async with async_session_factory() as session:
-        stmt = select(TelegramAccount).where(
-            TelegramAccount.is_connected.is_(True)
-        )
+        stmt = select(TelegramAccount).where(TelegramAccount.is_connected.is_(True))
         result = await session.execute(stmt)
         accounts = result.scalars().all()
 
@@ -206,9 +184,7 @@ async def _restore_tg_sessions() -> None:
         try:
             await client_manager.connect_account(account.id)
         except Exception:
-            logger.exception(
-                "Не удалось подключить Telegram-аккаунт %s", account.id
-            )
+            logger.exception("Не удалось подключить Telegram-аккаунт %s", account.id)
 
 
 # Создание FastAPI-приложения
@@ -248,8 +224,8 @@ app.include_router(
     notifications_internal_router, prefix="/internal/notifications", tags=["Internal"]
 )
 app.include_router(tg_router, tags=["TelegramClients"])
-app.include_router(
-    tg_internal_router, prefix="/internal/telegram", tags=["Internal"]
-)
+app.include_router(tg_internal_router, prefix="/internal/telegram", tags=["Internal"])
 app.include_router(media_router, tags=["Media"])
 app.include_router(media_internal_router, prefix="/internal/media", tags=["Internal"])
+app.include_router(classifier_router, tags=["Classifier"])
+app.include_router(classifier_internal_router, prefix="/internal/classifier", tags=["Internal"])

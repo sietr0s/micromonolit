@@ -46,9 +46,7 @@ def parse_filters(raw: list[str]) -> list[Filter]:
         parts = item.split("+", 2)
         if len(parts) == 3:
             try:
-                filters.append(
-                    Filter(field=parts[0], operator=parts[1], value=parts[2])
-                )
+                filters.append(Filter(field=parts[0], operator=parts[1], value=parts[2]))
             except ValueError:
                 continue
     return filters

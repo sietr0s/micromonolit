@@ -9,6 +9,7 @@ from fastapi import Depends
 
 from src.bus.interface import MessageBus
 from src.bus.providers import get_message_bus
+from src.core.telegram_manager import get_telegram_client_manager
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.repository import (
     TelegramAccountRepository,
@@ -33,9 +34,7 @@ def get_client_manager() -> TelegramClientManager:
 
     Возвращает глобальный экземпляр client_manager.
     """
-    from src.main import client_manager
-
-    return client_manager
+    return get_telegram_client_manager()
 
 
 def get_telegram_client_service(
@@ -44,9 +43,7 @@ def get_telegram_client_service(
     manager: TelegramClientManager = Depends(get_client_manager),
 ) -> TelegramClientService:
     """Фабрика сервиса Telegram-клиентов."""
-    return TelegramClientService(
-        repository=repo, message_bus=bus, client_manager=manager
-    )
+    return TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
 
 
 def get_telegram_settings_service(

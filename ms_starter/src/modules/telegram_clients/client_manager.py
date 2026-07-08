@@ -75,9 +75,7 @@ class TelegramClientManager:
         self._clients[account_id] = client
         return result.phone_code_hash
 
-    async def sign_in_with_code(
-        self, account_id: uuid.UUID, code: str
-    ) -> str:
+    async def sign_in_with_code(self, account_id: uuid.UUID, code: str) -> str:
         """
         Войти по SMS-коду.
 
@@ -101,9 +99,7 @@ class TelegramClientManager:
         except SessionPasswordNeededError:
             return "2fa_required"
 
-    async def sign_in_with_password(
-        self, account_id: uuid.UUID, password: str
-    ) -> str:
+    async def sign_in_with_password(self, account_id: uuid.UUID, password: str) -> str:
         """Войти по паролю облачного шифрования (2FA)."""
         client = self._clients.get(account_id)
         if not client:
@@ -140,9 +136,7 @@ class TelegramClientManager:
             await client.disconnect()
             logger.info("Аккаунт %s отключён", account_id)
 
-    def _register_message_handler(
-        self, account_id: uuid.UUID, client: TelegramClient
-    ) -> None:
+    def _register_message_handler(self, account_id: uuid.UUID, client: TelegramClient) -> None:
         """Регистрирует обработчик входящих сообщений для клиента."""
 
         @client.on(events.NewMessage)
@@ -176,17 +170,14 @@ class TelegramClientManager:
                         message_id=event.message.id,
                         sender_id=event.sender_id,
                         text=event.message.text,
-                        media=await self._extract_media(
-                            client, event.message
-                        ),
+                        media=await self._extract_media(client, event.message),
                     )
                     await self._message_bus.publish(
                         BusTopics.TG_MESSAGE_RECEIVED, msg_event.to_bus_dict()
                     )
                 except Exception:
                     logger.exception(
-                        "Ошибка при обработке входящего сообщения "
-                        "для аккаунта %s",
+                        "Ошибка при обработке входящего сообщения для аккаунта %s",
                         account_id,
                     )
 
@@ -211,11 +202,7 @@ class TelegramClientManager:
             return media
 
         media_type = type(message.media).__name__.lower()
-        telegram_file_id = (
-            str(message.media.id)
-            if hasattr(message.media, "id")
-            else ""
-        )
+        telegram_file_id = str(message.media.id) if hasattr(message.media, "id") else ""
 
         # Скачиваем медиа из Telegram
         media_bytes = await client.download_media(
@@ -227,49 +214,45 @@ class TelegramClientManager:
         filename = f"{telegram_file_id}.dat"
         content_type = "application/octet-stream"
 
-        media.append({
-            "type": media_type,
-            "id": telegram_file_id,
-            "temp_data": media_bytes,
-            "filename": filename,
-            "content_type": content_type,
-        })
+        media.append(
+            {
+                "type": media_type,
+                "id": telegram_file_id,
+                "temp_data": media_bytes,
+                "filename": filename,
+                "content_type": content_type,
+            }
+        )
 
         return media
 
-    async def send_message(
-        self, account_id: uuid.UUID, chat_id: int, text: str
-    ) -> None:
+    async def send_message(self, account_id: uuid.UUID, chat_id: int, text: str) -> None:
         """Отправить сообщение через указанный аккаунт."""
         client = self._clients.get(account_id)
         if not client:
-            raise NotFoundError(
-                detail="Клиент для account_id=%s не подключён" % account_id
-            )
+            raise NotFoundError(detail="Клиент для account_id=%s не подключён" % account_id)
         await client.send_message(chat_id, text)
 
-    async def get_chats(
-        self, account_id: uuid.UUID, limit: int = 100
-    ) -> list[dict[str, Any]]:
+    async def get_chats(self, account_id: uuid.UUID, limit: int = 100) -> list[dict[str, Any]]:
         """Получить список чатов аккаунта из Telegram API."""
         client = self._clients.get(account_id)
         if not client:
-            raise NotFoundError(
-                detail="Клиент для account_id=%s не подключён" % account_id
-            )
+            raise NotFoundError(detail="Клиент для account_id=%s не подключён" % account_id)
 
         chats = []
         async for dialog in client.iter_dialogs(limit=limit):
-            chats.append({
-                "id": dialog.id,
-                "name": dialog.name,
-                "chat_type": dialog.entity.__class__.__name__.lower()
-                if dialog.entity
-                else "unknown",
-                "username": dialog.entity.username
-                if hasattr(dialog.entity, "username")
-                else None,
-            })
+            chats.append(
+                {
+                    "id": dialog.id,
+                    "name": dialog.name,
+                    "chat_type": dialog.entity.__class__.__name__.lower()
+                    if dialog.entity
+                    else "unknown",
+                    "username": dialog.entity.username
+                    if hasattr(dialog.entity, "username")
+                    else None,
+                }
+            )
         return chats
 
     async def get_messages(
@@ -282,9 +265,7 @@ class TelegramClientManager:
         """Получить сообщения чата из Telegram API (on-demand)."""
         client = self._clients.get(account_id)
         if not client:
-            raise NotFoundError(
-                detail="Клиент для account_id=%s не подключён" % account_id
-            )
+            raise NotFoundError(detail="Клиент для account_id=%s не подключён" % account_id)
 
         messages = []
         async for msg in client.iter_messages(chat_id, limit=limit, offset_id=offset_id or None):
@@ -292,30 +273,30 @@ class TelegramClientManager:
             media: list[dict[str, str]] = []
             if msg.media:
                 media_type = type(msg.media).__name__.lower()
-                media.append({
-                    "type": media_type,
-                    "id": str(msg.media.id)
-                    if hasattr(msg.media, "id")
-                    else "",
-                })
+                media.append(
+                    {
+                        "type": media_type,
+                        "id": str(msg.media.id) if hasattr(msg.media, "id") else "",
+                    }
+                )
 
-            messages.append({
-                "id": msg.id,
-                "chat_id": chat_id,
-                "sender_id": msg.sender_id,
-                "text": msg.text,
-                "media": media,
-                "date": msg.date.isoformat() if msg.date else None,
-            })
+            messages.append(
+                {
+                    "id": msg.id,
+                    "chat_id": chat_id,
+                    "sender_id": msg.sender_id,
+                    "text": msg.text,
+                    "media": media,
+                    "date": msg.date.isoformat() if msg.date else None,
+                }
+            )
         return messages
 
     async def get_me(self, account_id: uuid.UUID) -> dict[str, Any] | None:
         """Получить информацию о текущем пользователе Telegram."""
         client = self._clients.get(account_id)
         if not client:
-            raise NotFoundError(
-                detail="Клиент для account_id=%s не подключён" % account_id
-            )
+            raise NotFoundError(detail="Клиент для account_id=%s не подключён" % account_id)
         me = await client.get_me()
         if not me:
             return None
@@ -350,9 +331,7 @@ class TelegramClientManager:
             True если сообщение нужно читать, False иначе
         """
         settings_repo = TelegramSettingsRepository()
-        telegram_settings = await settings_repo.get_by_account_id(
-            session, account_id
-        )
+        telegram_settings = await settings_repo.get_by_account_id(session, account_id)
 
         # Если настроек нет - читаем всё по умолчанию
         if not telegram_settings:

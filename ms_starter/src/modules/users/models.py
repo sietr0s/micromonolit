@@ -80,6 +80,4 @@ class Telegram(BaseModel):
     telegram_first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     telegram_last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
-    user: Mapped["User | None"] = relationship(
-        "User", back_populates="telegram", uselist=False
-    )
+    user: Mapped["User | None"] = relationship("User", back_populates="telegram", uselist=False)

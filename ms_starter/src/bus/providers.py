@@ -5,7 +5,6 @@
 зависимостей. Используется в dependencies.py и main.py.
 """
 
-
 from src.bus.interface import MessageBus
 from src.core.config import settings
 
@@ -23,5 +22,3 @@ def get_message_bus() -> MessageBus:
     from src.bus.in_memory.producer import InMemoryProducer
 
     return InMemoryProducer()
-
-

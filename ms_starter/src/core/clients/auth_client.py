@@ -10,10 +10,10 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.bus.in_memory.producer import InMemoryProducer
 from src.core.database import get_session
 from src.modules.auth.repository import AuthRepository
 from src.modules.auth.service import AuthService
-from src.bus.in_memory.producer import InMemoryProducer
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +71,7 @@ class AuthClient:
                 auth_id = await self._auth_service.register_and_return_id(s, data)
                 return auth_id
         except Exception:
-            logger.exception(
-                "Ошибка при регистрации пользователя: %s", identifier
-            )
+            logger.exception("Ошибка при регистрации пользователя: %s", identifier)
             return None
 
     async def get_by_identifier(
@@ -92,13 +90,9 @@ class AuthClient:
             ID учётной записи или None.
         """
         if session is not None:
-            account = await self._auth_service.repository.get_by_identifier(
-                session, identifier
-            )
+            account = await self._auth_service.repository.get_by_identifier(session, identifier)
             return account.id if account else None
 
         async for s in get_session():
-            account = await self._auth_service.repository.get_by_identifier(
-                s, identifier
-            )
+            account = await self._auth_service.repository.get_by_identifier(s, identifier)
             return account.id if account else None

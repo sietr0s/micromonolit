@@ -41,9 +41,7 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
 
     # --- Шаблоны ---
 
-    async def create_template(
-        self, session: AsyncSession, data: dict
-    ) -> NotificationTemplate:
+    async def create_template(self, session: AsyncSession, data: dict) -> NotificationTemplate:
         """Создать шаблон уведомления."""
         return await self.repository.create(session, data)
 
@@ -57,7 +55,10 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         return template
 
     async def get_templates(
-        self, session: AsyncSession, skip: int = 0, limit: int = 100,
+        self,
+        session: AsyncSession,
+        skip: int = 0,
+        limit: int = 100,
         filters: list[Filter] | None = None,
     ) -> tuple[list[NotificationTemplate], int]:
         """Получить список шаблонов с фильтрацией и пагинацией."""
@@ -73,9 +74,7 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         template = await self.get_template(session, template_id)
         return await self.repository.update(session, template, data)
 
-    async def delete_template(
-        self, session: AsyncSession, template_id: uuid.UUID
-    ) -> None:
+    async def delete_template(self, session: AsyncSession, template_id: uuid.UUID) -> None:
         """Удалить шаблон."""
         template = await self.get_template(session, template_id)
         await self.repository.delete(session, template)
@@ -83,7 +82,10 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
     # --- История ---
 
     async def get_history(
-        self, session: AsyncSession, skip: int = 0, limit: int = 50,
+        self,
+        session: AsyncSession,
+        skip: int = 0,
+        limit: int = 50,
         filters: list[Filter] | None = None,
     ) -> tuple[list[NotificationLog], int]:
         """Получить историю уведомлений с фильтрацией и пагинацией."""
@@ -116,16 +118,19 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
             recipient = await client.resolve_email_by_auth_id(auth_id)
             if recipient is None:
                 # Не удалось резолвить email — создаём лог с ошибкой
-                log = await self.log_repo.create(session, {
-                    "auth_id": auth_id,
-                    "channel": channel,
-                    "template_name": template_name,
-                    "recipient": None,
-                    "subject": template_name,
-                    "body": str(body),
-                    "status": NotificationStatus.FAILED,
-                    "error_message": "Не удалось получить email получателя",
-                })
+                log = await self.log_repo.create(
+                    session,
+                    {
+                        "auth_id": auth_id,
+                        "channel": channel,
+                        "template_name": template_name,
+                        "recipient": None,
+                        "subject": template_name,
+                        "body": str(body),
+                        "status": NotificationStatus.FAILED,
+                        "error_message": "Не удалось получить email получателя",
+                    },
+                )
                 return log
 
         # Ищем шаблон
@@ -156,15 +161,18 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
             error_message = str(e)
 
         # Сохраняем в лог
-        log = await self.log_repo.create(session, {
-            "auth_id": auth_id,
-            "channel": channel,
-            "template_name": template_name,
-            "recipient": recipient,
-            "subject": subject,
-            "body": rendered_body,
-            "status": status,
-            "error_message": error_message,
-        })
+        log = await self.log_repo.create(
+            session,
+            {
+                "auth_id": auth_id,
+                "channel": channel,
+                "template_name": template_name,
+                "recipient": recipient,
+                "subject": subject,
+                "body": rendered_body,
+                "status": status,
+                "error_message": error_message,
+            },
+        )
 
         return log

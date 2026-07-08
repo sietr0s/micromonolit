@@ -55,7 +55,5 @@ class SmtpProvider:
             )
             logger.info("Email отправлен: to=%s, subject=%s", to, subject)
         except Exception:
-            logger.exception(
-                "Ошибка отправки email: to=%s, subject=%s", to, subject
-            )
+            logger.exception("Ошибка отправки email: to=%s, subject=%s", to, subject)
             raise

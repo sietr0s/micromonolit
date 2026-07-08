@@ -7,6 +7,7 @@ from enum import StrEnum
 
 class MediaType(StrEnum):
     """Типы контента для медиа."""
+
     IMAGE = "image"
     VIDEO = "video"
     AUDIO = "audio"

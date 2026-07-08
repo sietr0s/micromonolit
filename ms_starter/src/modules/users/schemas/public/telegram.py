@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 class TelegramRead(BaseModel):
     """Чтение Telegram-профиля текущего пользователя."""
+
     id: uuid.UUID
     telegram_id: str
     telegram_username: str | None = None

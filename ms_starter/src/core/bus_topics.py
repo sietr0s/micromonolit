@@ -43,3 +43,7 @@ class BusTopics:
     SUBSCRIPTION_CREATED: str = "subscription.created"
     SUBSCRIPTION_UPDATED: str = "subscription.updated"
     SUBSCRIPTION_DELETED: str = "subscription.deleted"
+
+    # Модуль Classifier
+    TEXT_CLASSIFY_REQUEST: str = "text.classify.request"
+    TEXT_CLASSIFY_COMPLETED: str = "text.classify.completed"

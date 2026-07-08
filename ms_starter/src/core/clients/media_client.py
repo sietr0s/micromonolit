@@ -54,9 +54,7 @@ class MediaClient:
                 )
                 return str(stored_file.id)
         except Exception:
-            logger.exception(
-                "Ошибка загрузки медиа в storage: %s", filename
-            )
+            logger.exception("Ошибка загрузки медиа в storage: %s", filename)
             return None
 
     async def get_media_file(self, file_id: str) -> bytes | None:

@@ -10,6 +10,7 @@ from enum import StrEnum
 
 class IdentifierType(StrEnum):
     """Типы идентификаторов для аутентификации."""
+
     EMAIL = "email"
     PHONE = "phone"
     TELEGRAM = "telegram"

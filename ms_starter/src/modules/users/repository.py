@@ -19,9 +19,7 @@ class UserRepository(BaseRepository[User]):
     def __init__(self) -> None:
         super().__init__(User)
 
-    async def get_by_auth_id(
-        self, session: AsyncSession, auth_id: uuid.UUID
-    ) -> User | None:
+    async def get_by_auth_id(self, session: AsyncSession, auth_id: uuid.UUID) -> User | None:
         """Найти профиль по ID учётной записи авторизации."""
         stmt = select(User).where(User.auth_id == auth_id)
         result = await session.execute(stmt)
@@ -34,17 +32,13 @@ class TelegramRepository(BaseRepository[Telegram]):
     def __init__(self) -> None:
         super().__init__(Telegram)
 
-    async def get_by_telegram_id(
-        self, session: AsyncSession, telegram_id: str
-    ) -> Telegram | None:
+    async def get_by_telegram_id(self, session: AsyncSession, telegram_id: str) -> Telegram | None:
         """Найти Telegram-аккаунт по telegram_id."""
         stmt = select(Telegram).where(Telegram.telegram_id == telegram_id)
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def get_by_auth_id(
-        self, session: AsyncSession, auth_id: uuid.UUID
-    ) -> Telegram | None:
+    async def get_by_auth_id(self, session: AsyncSession, auth_id: uuid.UUID) -> Telegram | None:
         """Найти Telegram-аккаунт по auth_id (через User)."""
         stmt = (
             select(Telegram)

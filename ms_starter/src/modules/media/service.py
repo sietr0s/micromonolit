@@ -6,7 +6,7 @@
 """
 
 import uuid
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,13 +59,16 @@ class MediaService(BaseService[StoredFileRepository]):
         storage_key = _generate_storage_key(filename)
         await self.storage.put(storage_key, data, content_type)
 
-        stored_file = await self.repository.create(session, {
-            "filename": filename,
-            "content_type": content_type,
-            "size_bytes": len(data),
-            "storage_key": storage_key,
-            "is_public": is_public,
-        })
+        stored_file = await self.repository.create(
+            session,
+            {
+                "filename": filename,
+                "content_type": content_type,
+                "size_bytes": len(data),
+                "storage_key": storage_key,
+                "is_public": is_public,
+            },
+        )
 
         await self.message_bus.publish(
             BusTopics.MEDIA_UPLOADED,
@@ -80,18 +83,14 @@ class MediaService(BaseService[StoredFileRepository]):
 
         return stored_file
 
-    async def get(
-        self, session: AsyncSession, file_id: uuid.UUID
-    ) -> StoredFile:
+    async def get(self, session: AsyncSession, file_id: uuid.UUID) -> StoredFile:
         """Получить метаданные файла по ID."""
         stored_file = await self.repository.get_by_id(session, file_id)
         if not stored_file:
             raise NotFoundError(detail=ERROR_MESSAGES["file_not_found"])
         return stored_file
 
-    async def download(
-        self, session: AsyncSession, file_id: uuid.UUID
-    ) -> tuple[StoredFile, bytes]:
+    async def download(self, session: AsyncSession, file_id: uuid.UUID) -> tuple[StoredFile, bytes]:
         """
         Скачать файл (для совместимости).
 
@@ -118,9 +117,7 @@ class MediaService(BaseService[StoredFileRepository]):
         stream = self.storage.get_stream(stored_file.storage_key)
         return stored_file, stream
 
-    async def delete(
-        self, session: AsyncSession, file_id: uuid.UUID
-    ) -> None:
+    async def delete(self, session: AsyncSession, file_id: uuid.UUID) -> None:
         """
         Удалить файл.
 
@@ -138,15 +135,21 @@ class MediaService(BaseService[StoredFileRepository]):
         )
 
     async def get_user_files(
-        self, session: AsyncSession, skip: int = 0, limit: int = 100,
+        self,
+        session: AsyncSession,
+        skip: int = 0,
+        limit: int = 100,
         filters: list[Filter] | None = None,
     ) -> tuple[list[StoredFile], int]:
         """Получить список всех файлов с фильтрацией и пагинацией."""
         return await self.repository.get_list(session, filters, skip, limit)
 
     async def update_file(
-        self, session: AsyncSession, file_id: uuid.UUID,
-        is_public: bool | None = None, filename: str | None = None
+        self,
+        session: AsyncSession,
+        file_id: uuid.UUID,
+        is_public: bool | None = None,
+        filename: str | None = None,
     ) -> StoredFile:
         """Обновить метаданные файла."""
         stored_file = await self.get(session, file_id)

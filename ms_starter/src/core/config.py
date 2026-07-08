@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     PORT: int = 8000
 
+    # Создание таблиц при старте (для разработки)
+    # В production использовать только Alembic миграции
+    CREATE_TABLES_ON_STARTUP: bool = True
+
     # Internal API (межмодульное взаимодействие)
     INTERNAL_API_BASE_URL: str = "http://localhost:8000/internal"
 
@@ -70,15 +74,15 @@ class Settings(BaseSettings):
     TEMPLATES_DIR: str = "templates"
 
     # Media
-    MEDIA_STORAGE_PROVIDER: str = "local"    # "local" | "s3"
-    MEDIA_STORAGE_PATH: str = "uploads"      # для LocalStorage
-    MEDIA_MAX_SIZE_MB: int = 50              # лимит загрузки
+    MEDIA_STORAGE_PROVIDER: str = "local"  # "local" | "s3"
+    MEDIA_STORAGE_PATH: str = "uploads"  # для LocalStorage
+    MEDIA_MAX_SIZE_MB: int = 50  # лимит загрузки
 
     # Telegram Bot (aiogram)
     TG_BOT_TOKEN: str = ""
-    TG_BOT_MODE: str = "polling"            # "polling" | "webhook"
+    TG_BOT_MODE: str = "polling"  # "polling" | "webhook"
     TG_BOT_WEBHOOK_SECRET: str = ""
-    APP_URL: str = "http://localhost:8000"   # для webhook
+    APP_URL: str = "http://localhost:8000"  # для webhook
 
     model_config = {
         "env_file": ".env",

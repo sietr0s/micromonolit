@@ -6,6 +6,7 @@ DI-зависимости модуля notifications.
 
 from fastapi import Depends
 
+from src.core.database import async_session_factory
 from src.modules.notifications.providers.base import NotificationProvider
 from src.modules.notifications.providers.smtp import SmtpProvider
 from src.modules.notifications.repository import (
@@ -31,12 +32,8 @@ def get_notification_provider() -> NotificationProvider:
 
 
 def get_notification_service(
-    template_repo: NotificationTemplateRepository = Depends(
-        get_notification_template_repository
-    ),
-    log_repo: NotificationLogRepository = Depends(
-        get_notification_log_repository
-    ),
+    template_repo: NotificationTemplateRepository = Depends(get_notification_template_repository),
+    log_repo: NotificationLogRepository = Depends(get_notification_log_repository),
     provider: NotificationProvider = Depends(get_notification_provider),
 ) -> NotificationService:
     """Фабрика сервиса нотификаций."""
@@ -45,3 +42,19 @@ def get_notification_service(
         log_repo=log_repo,
         provider=provider,
     )
+
+
+async def get_notification_service_factory():
+    """
+    Фабрика (session, service) для обработчиков шины.
+
+    Возвращает кортеж (session, NotificationService) для использования
+    в обработчиках событий шины.
+    """
+    async with async_session_factory() as session:
+        service = NotificationService(
+            template_repo=NotificationTemplateRepository(),
+            log_repo=NotificationLogRepository(),
+            provider=SmtpProvider(),
+        )
+        return session, service
