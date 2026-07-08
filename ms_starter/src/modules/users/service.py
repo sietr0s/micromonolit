@@ -64,9 +64,7 @@ class UserService(BaseService[UserRepository]):
         event = ProfileCreated(auth_id=auth_id, profile_id=profile.id)
         await self.message_bus.publish(BusTopics.PROFILE_CREATED, event.to_bus_dict())
 
-    async def get_profile(
-        self, session: AsyncSession, auth_id: uuid.UUID
-    ):
+    async def get_profile(self, session: AsyncSession, auth_id: uuid.UUID):
         """Получить профиль по auth_id. Raise NotFoundError если не найден."""
         profile = await self.repository.get_by_auth_id(session, auth_id)
         if not profile:
@@ -88,10 +86,7 @@ class UserService(BaseService[UserRepository]):
         profile = await self.get_profile(session, auth_id)
 
         # Определяем изменённые поля до обновления
-        fields_updated = [
-            field for field in data
-            if getattr(profile, field, None) != data[field]
-        ]
+        fields_updated = [field for field in data if getattr(profile, field, None) != data[field]]
 
         profile = await self.repository.update(session, profile, data)
 
@@ -106,9 +101,7 @@ class UserService(BaseService[UserRepository]):
 
         return profile
 
-    async def delete_profile(
-        self, session: AsyncSession, auth_id: uuid.UUID
-    ) -> None:
+    async def delete_profile(self, session: AsyncSession, auth_id: uuid.UUID) -> None:
         """Удалить профиль пользователя по auth_id."""
         profile = await self.get_profile(session, auth_id)
 
@@ -159,13 +152,10 @@ class UserService(BaseService[UserRepository]):
         if not profile:
             raise NotFoundError(detail="Профиль пользователя не найден")
 
-        # Создать Telegram
+        # Создать Telegram и связать через foreign key
         telegram = await self.telegram_repository.create(session, data)
-
-        # Связать через foreign key
         profile.telegram_id = telegram.id
-        await session.commit()
-        await session.refresh(profile)
+        await self.repository.update(session, profile, {})
 
         return telegram
 
@@ -183,11 +173,7 @@ class UserService(BaseService[UserRepository]):
         from sqlalchemy import select
         from sqlalchemy.orm import selectinload
 
-        stmt = (
-            select(User)
-            .options(selectinload(User.telegram))
-            .where(User.auth_id == auth_id)
-        )
+        stmt = select(User).options(selectinload(User.telegram)).where(User.auth_id == auth_id)
         result = await session.execute(stmt)
         profile = result.scalar_one_or_none()
 
@@ -203,11 +189,7 @@ class UserService(BaseService[UserRepository]):
         from sqlalchemy import select
         from sqlalchemy.orm import selectinload
 
-        stmt = (
-            select(User)
-            .options(selectinload(User.telegram))
-            .where(User.auth_id == auth_id)
-        )
+        stmt = select(User).options(selectinload(User.telegram)).where(User.auth_id == auth_id)
         result = await session.execute(stmt)
         profile = result.scalar_one_or_none()
 

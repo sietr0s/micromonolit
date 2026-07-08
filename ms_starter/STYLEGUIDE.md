@@ -18,6 +18,16 @@
 
 ---
 
+## ⚡ Краткая памятка
+
+**Сервисы — НЕ работают с сессией напрямую:**
+- ❌ `session.add()` → ✅ `repository.create()`
+- ❌ `session.commit()` → ✅ внутри `repository.create()/update()`
+- ❌ `session.refresh()` → ✅ внутри `repository.create()/update()`
+- ❌ `session.execute(select(Model))` → ✅ `repository.get_by_id()`
+
+---
+
 ## 1. Обработчики ошибок
 
 ### 1.1. Иерархия исключений
@@ -358,6 +368,101 @@ async def resolve_email_by_auth_id(self, auth_id: UUID) -> str | None:
 session = AsyncSession(engine)
 try:
     ...
+```
+
+---
+
+### 6.4. Работа сервисов с БД
+
+**Важное правило:** Сервисы **НЕ должны** напрямую работать с сессией БД. Все операции с БД делегируются репозиторию.
+
+**Правильно:**
+```python
+# ✅ Сервис использует только методы репозитория
+class UserService(BaseService[UserRepository]):
+    async def create_profile(self, session: AsyncSession, auth_id: UUID, data: dict):
+        # Создание через репозиторий
+        profile = await self.repository.create(session, {
+            "auth_id": auth_id,
+            **data
+        })
+        
+        # Обновление через репозиторий
+        await self.repository.update(session, profile, {"first_name": "Имя"})
+        
+        # Получение через репозиторий
+        existing = await self.repository.get_by_id(session, profile_id)
+        
+        return profile
+```
+
+**Неправильно:**
+```python
+# ❌ Сервис напрямую работает с сессией
+class UserService(BaseService[UserRepository]):
+    async def create_profile(self, session: AsyncSession, auth_id: UUID, data: dict):
+        # Прямое создание модели ❌
+        profile = User(auth_id=auth_id, **data)
+        session.add(profile)      # ❌ Прямой вызов session.add()
+        await session.commit()    # ❌ Прямой вызов session.commit()
+        await session.refresh(profile)  # ❌ Прямой вызов session.refresh()
+        return profile
+```
+
+**Почему это важно:**
+
+| Аспект | Сервис через репозиторий ✅ | Сервис напрямую с сессией ❌ |
+|--------|---------------------------|----------------------------|
+| **Разделение ответственности** | Сервис — бизнес-логика, репозиторий — БД | Смешение логики и персистентности |
+| **Тестируемость** | Легко замокать репозиторий | Требуется мокать сессию SQLAlchemy |
+| **Миграция на микросервисы** | Замена репозитория на HTTP-клиент | Требуется переписывание сервиса |
+| **Согласованность** | Все CRUD через базовые методы | Разные подходы в разных сервисах |
+
+**Базовые методы репозитория (из `BaseRepository`):**
+
+```python
+# CRUD операции
+await self.repository.create(session, data_dict)           # Создание
+await self.repository.get_by_id(session, id)              # Получение по ID
+await self.repository.update(session, obj, data_dict)     # Обновление
+await self.repository.delete(session, obj)                # Удаление
+await self.repository.get_all(session, skip, limit)       # Список с пагинацией
+await self.repository.get_list(session, filters, ...)     # Список с фильтрами
+await self.repository.count(session, filters)             # Подсчёт записей
+```
+
+**Если нужна сложная логика сохранения:**
+
+```python
+# ✅ Создайте кастомный метод в репозитории
+class JobOfferRepository(BaseRepository[JobOffer]):
+    async def create_from_telegram(
+        self,
+        session: AsyncSession,
+        text: str,
+        chat_id: int,
+    ) -> JobOffer:
+        """Создать вакансию из Telegram-сообщения."""
+        return await self.create(session, {
+            "title": text[:500],
+            "description": text,
+            "source_chat_id": chat_id,
+            "source_message_id": 0,
+        })
+
+# ✅ Используйте в сервисе
+class JobMatcherService(BaseService[JobOfferRepository]):
+    async def save_job_offer(self, session: AsyncSession, text: str, chat_id: int):
+        return await self.repository.create_from_telegram(session, text, chat_id)
+```
+
+**Чек-лист для сервиса:**
+
+- [ ] Нет `session.add()` — используется `repository.create()`
+- [ ] Нет `session.commit()` — commit внутри `repository.create()/update()`
+- [ ] Нет `session.refresh()` — refresh внутри `repository.create()/update()`
+- [ ] Нет прямых SQL-запросов (`select(Model)`) — используется `repository.get_by_id()` и другие методы
+- [ ] Нет `session.execute()` — используется `repository.get_list()` или кастомные методы репозитория
 finally:
     await session.close()
 ```
@@ -481,9 +586,9 @@ async def upload_file():
 
 ## 9. Межмодульное взаимодействие
 
-### 9.1. Клиенты для прямого вызова
+### 9.1. Клиенты для прямого вызова (текущая реализация)
 
-Используйте клиенты для синхронного взаимодействия между модулями:
+**Важно:** В текущей реализации (Modular Monolith) клиенты используют **прямые импорты сервисов** модулей. Это осознанное решение для монолитной архитектуры.
 
 **Правильно:**
 ```python
@@ -497,9 +602,36 @@ class NotificationService:
         # Отправить уведомление на email
 ```
 
+**Почему импорты, а не HTTP:**
+
+| Критерий | Импорты (сейчас) | HTTP (в будущем) |
+|----------|------------------|------------------|
+| Архитектура | Modular Monolith | Микросервисы |
+| Производительность | Прямые вызовы | Сетевые запросы |
+| Типизация | Полная | Через OpenAPI схемы |
+| Тестирование | Легко мокать | Требуется HTTP mock |
+| Масштабирование | Общее | Независимое |
+
+**План миграции:**
+
+При выносе модулей в микросервисы клиенты будут переписаны на HTTP:
+
+```python
+# Будущая реализация (микросервисы):
+class UsersClient:
+    async def resolve_email_by_auth_id(self, auth_id: UUID) -> str | None:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{settings.USERS_SERVICE_URL}/internal/users/",
+                params={"filters": f"auth_id+eq+{auth_id}"}
+            )
+            data = response.json()
+            return data[0].get("email") if data else None
+```
+
 **Неправильно:**
 ```python
-# ❌ Не делать HTTP-запросы вручную
+# ❌ Не делать HTTP-запросы вручную (пока не migrated на микросервисы)
 async def send_notification(self, session, auth_id):
     async with httpx.AsyncClient() as client:
         response = await client.get(f"http://localhost:8000/internal/users/?filters=auth_id+eq+{auth_id}")

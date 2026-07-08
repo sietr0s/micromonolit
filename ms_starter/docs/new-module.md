@@ -183,10 +183,16 @@ class MyEntityService(BaseService[MyEntityRepository]):
         """auth_id пробрасывается из JWT, а не из схемы."""
         values = data.model_dump(exclude_unset=True)
         values["auth_id"] = auth_id
+        
+        # ✅ Создание через репозиторий
         entity = await self.repository.create(session, values)
 
+        # ✅ Публикация события после успешной операции
         event = MyEntityCreated(entity_id=entity.id, auth_id=auth_id)
-        self.message_bus.publish(BusTopics.MY_ENTITY_CREATED, event.to_bus_dict())
+        await self.message_bus.publish(
+            BusTopics.MY_ENTITY_CREATED, 
+            event.to_bus_dict()
+        )
 
     async def get_entity(self, session: AsyncSession, auth_id: uuid.UUID):
         entity = await self.repository.get_by_auth_id(session, auth_id)
@@ -198,6 +204,8 @@ class MyEntityService(BaseService[MyEntityRepository]):
 **Правила:**
 - `auth_id` и другие ID из других модулей — **передавайте как аргументы**, не из схемы
 - Публикуйте события **после** успешной операции
+- **НЕ используйте** `session.add()`, `session.commit()`, `session.refresh()` — только методы репозитория!
+- Если нужна сложная логика сохранения — создайте метод в репозитории, не в сервисе
 - Используйте `BusTopics` для имён топиков
 
 ---
@@ -325,6 +333,7 @@ register_my_module_handlers(producer)
 - [ ] События определены (event_name из BusTopics)
 - [ ] Репозиторий создан (наследуется от BaseRepository)
 - [ ] Сервис создан (наследуется от BaseService, принимает MessageBus)
+- [ ] **Сервис НЕ использует** `session.add()`, `session.commit()`, `session.refresh()` — только методы репозитория
 - [ ] Обработчики событий созданы (опционально)
 - [ ] Роутер создан (auth_id через Depends)
 - [ ] Зависимости зарегистрированы в `dependencies.py`

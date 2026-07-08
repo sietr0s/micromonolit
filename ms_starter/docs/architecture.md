@@ -136,6 +136,49 @@ Router (HTTP) → Service (бизнес-логика) → Repository (БД)
 - **Service** — содержит бизнес-логику, публикует события, не знает про HTTP
 - **Repository** — работает с SQLAlchemy, не знает про бизнес-логику
 
+### Работа сервисов с БД
+
+**Важное правило:** Сервисы **НЕ должны** напрямую работать с сессией БД (`session.add()`, `session.commit()`, `session.refresh()`, `session.execute()`). Все операции с БД делегируются репозиторию.
+
+**Правильно:**
+```python
+class UserService(BaseService[UserRepository]):
+    async def create_profile(self, session: AsyncSession, auth_id: UUID, data: dict):
+        # ✅ Создание через репозиторий
+        profile = await self.repository.create(session, {"auth_id": auth_id, **data})
+        
+        # ✅ Обновление через репозиторий
+        await self.repository.update(session, profile, {"first_name": "Имя"})
+        
+        # ✅ Получение через репозиторий
+        existing = await self.repository.get_by_id(session, profile_id)
+        
+        return profile
+```
+
+**Неправильно:**
+```python
+class UserService(BaseService[UserRepository]):
+    async def create_profile(self, session: AsyncSession, auth_id: UUID, data: dict):
+        # ❌ Прямая работа с сессией
+        profile = User(auth_id=auth_id, **data)
+        session.add(profile)      # ❌
+        await session.commit()    # ❌
+        await session.refresh(profile)  # ❌
+        return profile
+```
+
+**Базовые методы репозитория (из `BaseRepository`):**
+- `create(session, data_dict)` — создание
+- `get_by_id(session, id)` — получение по ID
+- `update(session, obj, data_dict)` — обновление
+- `delete(session, obj)` — удаление
+- `get_all(session, skip, limit)` — список с пагинацией
+- `get_list(session, filters, ...)` — список с фильтрами
+- `count(session, filters)` — подсчёт записей
+
+Если нужна сложная логика сохранения — создайте кастомный метод в репозитории, не в сервисе.
+
 ## Особенность: ClientManager
 
 Модуль `telegram_clients` содержит уникальный компонент — `TelegramClientManager`. Это singleton, который не вписывается в стандартную трёхслойную архитектуру, так как Telethon требует держать подключение открытым для получения входящих сообщений.
@@ -215,32 +258,77 @@ if email:
 
 URL внутреннего API вынесен в настройки: `settings.INTERNAL_API_BASE_URL = "http://localhost:8000/internal"`.
 
-## Общие HTTP-клиенты (src/core/clients/)
+## Межмодульное взаимодействие через клиенты (src/core/clients/)
 
-Для устранения дублирования кода общие HTTP-клиенты вынесены в модуль `src/core/clients/`:
+### Текущая реализация (Modular Monolith)
+
+**Важно:** В текущей реализации клиенты используют **прямые импорты сервисов** модулей, а не HTTP-запросы. Это осознанное решение для монолитной архитектуры, которое будет изменено при выносе модулей в микросервисы.
+
+Для устранения дублирования кода общие клиенты вынесены в модуль `src/core/clients/`:
 
 | Клиент | Методы | Описание |
 |--------|--------|----------|
-| `UsersHTTPClient` | `resolve_user_by_auth_id(auth_id)` | Резолв email по auth_id |
-| `MediaHTTPClient` | `upload_media_to_storage(...)`, `get_media_file(file_id)`, `delete_media_file(file_id)` | Работа с media модулем |
+| `UsersClient` | `resolve_email_by_auth_id(auth_id)` | Резолв email по auth_id через `UserService` |
+| `AuthClient` | `resolve_auth_by_identifier(identifier)` | Получение auth по identifier через `AuthService` |
 
 **Пример использования:**
 
 ```python
 # В любом модуле:
-from src.core.clients import UsersHTTPClient, MediaHTTPClient
+from src.core.clients import UsersClient, AuthClient
 
-users_client = UsersHTTPClient()
-email = await users_client.resolve_user_by_auth_id(auth_id)
+users_client = UsersClient()
+email = await users_client.resolve_email_by_auth_id(auth_id)
 
-media_client = MediaHTTPClient()
-file_id = await media_client.upload_media_to_storage(...)
+auth_client = AuthClient()
+auth = await auth_client.resolve_auth_by_identifier(email)
 ```
 
-**Преимущества:**
+**Преимущества текущего подхода:**
 - Устранение дублирования кода
-- Единая точка расширения
-- Упрощение тестирования
+- Прямые вызовы без накладных расходов HTTP
+- Упрощение тестирования (легко замокать)
+- Сохранение типизации и IDE-автодополнения
+
+**План миграции на микросервисы:**
+
+При выносе модулей в отдельные сервисы клиенты будут переписаны на HTTP-запросы:
+
+```python
+# Будущая реализация (микросервисы):
+class UsersClient:
+    async def resolve_email_by_auth_id(self, auth_id: UUID) -> str | None:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{settings.USERS_SERVICE_URL}/internal/users/",
+                params={"filters": f"auth_id+eq+{auth_id}"}
+            )
+            data = response.json()
+            return data[0].get("email") if data else None
+```
+
+### Архитектурное решение
+
+**Почему сейчас используются импорты:**
+
+1. **Монолитная архитектура** — все модули работают в одном процессе, нет сетевого взаимодействия
+2. **Производительность** — прямые вызовы быстрее HTTP-запросов
+3. **Типизация** — сохраняется статическая типизация и автодополнение
+4. **Простота** — не нужно поднимать HTTP-сервер для внутренних вызовов
+
+**Когда переходить на HTTP:**
+
+- При выносе модуля `users` в отдельный микросервис
+- При выносе модуля `auth` в отдельный микросервис
+- При необходимости масштабирования модулей независимо
+
+**Как определить готовность к миграции:**
+
+- Модуль стабилен и не меняется часто
+- Есть потребность масштабировать модуль независимо
+- Команда готова поддерживать отдельный сервис
+
+---
 
 Модуль `media` спроектирован как независимый сервис — файлы не имеют владельца (`auth_id`), доступ контролируется через `is_public` (публичный доступ) или network-level (внутренний API).
 

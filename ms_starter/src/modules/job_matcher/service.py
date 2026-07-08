@@ -6,13 +6,16 @@
 """
 
 import logging
+import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.base.service import BaseService
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
-from src.modules.job_matcher.models import Subscription
+from src.core.clients.auth_client import AuthClient
+from src.core.clients.users_client import UsersClient
+from src.modules.job_matcher.models import JobOffer
 from src.modules.job_matcher.repository import (
     JobOfferRepository,
     SubscriptionRepository,
@@ -38,6 +41,85 @@ class JobMatcherService(BaseService[JobOfferRepository]):
         self._sub_repo = sub_repo
         self._bus = bus
 
+    async def save_job_offer(
+        self,
+        session: AsyncSession,
+        text: str,
+        chat_id: int,
+    ) -> JobOffer:
+        """
+        Сохранить вакансию из Telegram.
+
+        Returns:
+            Созданный JobOffer с ID.
+        """
+        job_offer = await self.repository.create(
+            session,
+            {
+                "title": text[:500],
+                "description": text,
+                "location": None,
+                "salary_from": None,
+                "salary_to": None,
+                "tags": None,
+                "source_chat_id": chat_id,
+                "source_message_id": 0,
+            },
+        )
+        logger.info("JobOffer сохранён: id=%s", job_offer.id)
+        return job_offer
+
+    async def send_for_classification(
+        self,
+        job_offer_id: int,
+        text: str,
+    ) -> None:
+        """
+        Отправить вакансию на классификацию.
+
+        Публикует событие TEXT_CLASSIFY_REQUEST с job_offer.id как request_id.
+        """
+        await self._bus.publish(
+            BusTopics.TEXT_CLASSIFY_REQUEST,
+            {
+                "request_id": str(job_offer_id),
+                "text": text,
+            },
+        )
+        logger.info("JobOffer %s отправлен на классификацию", job_offer_id)
+
+    async def update_job_offer_categories(
+        self,
+        session: AsyncSession,
+        job_offer_id: int,
+        category_ids: list,
+    ) -> None:
+        """
+        Обновить категории у вакансии после классификации.
+        """
+        # Находим JobOffer по id через репозиторий
+        job_offer = await self.repository.get_by_id(session, job_offer_id)
+
+        if not job_offer:
+            logger.warning("JobOffer не найден: id=%s", job_offer_id)
+            return
+
+        uuid_objects = [
+            uuid.UUID(cat_id) if isinstance(cat_id, str) else cat_id for cat_id in category_ids
+        ]
+        # Сохраняем как строки для JSON сериализации
+        category_ids = [str(cat_id) for cat_id in uuid_objects]
+
+        # Обновляем вакансию через репозиторий
+        await self.repository.update(
+            session, job_offer, {"category_ids": category_ids if category_ids else None}
+        )
+        logger.info(
+            "JobOffer %s обновлён категориями: %s",
+            job_offer.id,
+            category_ids,
+        )
+
     async def handle_start(
         self,
         session: AsyncSession,
@@ -49,9 +131,6 @@ class JobMatcherService(BaseService[JobOfferRepository]):
         Проверяет, зарегистрирован ли пользователь.
         Если нет — создаёт учётную запись и профиль.
         """
-        from src.core.clients.auth_client import AuthClient
-        from src.core.clients.users_client import UsersClient
-
         auth_client = AuthClient()
 
         # Проверяем, зарегистрирован ли пользователь в Auth
@@ -101,8 +180,6 @@ class JobMatcherService(BaseService[JobOfferRepository]):
         Проверяет, зарегистрирован ли пользователь в Auth.
         Если нет — сообщает об ошибке.
         """
-        from src.core.clients.auth_client import AuthClient
-
         auth_client = AuthClient()
 
         # Проверяем, зарегистрирован ли пользователь в Auth
@@ -125,10 +202,11 @@ class JobMatcherService(BaseService[JobOfferRepository]):
             )
             return
 
-        # Создаём подписку с правильным UUID auth_id
-        sub = Subscription(auth_id=existing_auth_id, is_active=True)
-        session.add(sub)
-        await session.commit()
+        # Создаём подписку через репозиторий
+        await self._sub_repo.create(
+            session,
+            {"auth_id": existing_auth_id, "is_active": True},
+        )
 
         logger.info("Подписка создана: auth_id=%s", existing_auth_id)
 
@@ -144,6 +222,7 @@ class JobMatcherService(BaseService[JobOfferRepository]):
         self,
         session: AsyncSession,
         title: str,
+        category_ids: list[uuid.UUID] | None = None,
         tags: list[str] | None = None,
         salary_from: int | None = None,
         salary_to: int | None = None,
@@ -152,10 +231,11 @@ class JobMatcherService(BaseService[JobOfferRepository]):
         """
         Обработка классифицированного оффера.
 
-        Ищет подходящие подписки и отправляет уведомления.
+        Ищет подходящие подписки по категориям и отправляет уведомления.
         """
         matching_subs = await self._sub_repo.find_matching(
             session=session,
+            category_ids=category_ids,
             tags=tags,
             salary_min=salary_from,
             salary_max=salary_to,
@@ -163,8 +243,9 @@ class JobMatcherService(BaseService[JobOfferRepository]):
         )
 
         logger.info(
-            "Оффер %s: найдено %d подходящих подписок",
+            "Оффер %s (категории: %s): найдено %d подходящих подписок",
             title,
+            category_ids,
             len(matching_subs),
         )
 

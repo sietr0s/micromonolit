@@ -36,10 +36,10 @@ class Subscription(BaseModel):
         nullable=True,
         comment="Ключевые слова для поиска (Python, Java, Go)",
     )
-    categories: Mapped[list[str] | None] = mapped_column(
+    category_ids: Mapped[list[uuid.UUID] | None] = mapped_column(
         JSON,
         nullable=True,
-        comment="Категории (backend, frontend, devops, data_science)",
+        comment="ID категорий из classifier (backend, frontend, devops, data_science)",
     )
     min_salary: Mapped[int | None] = mapped_column(
         Integer,
@@ -111,4 +111,9 @@ class JobOffer(BaseModel):
     source_message_id: Mapped[int] = mapped_column(
         nullable=False,
         comment="ID сообщения в группе",
+    )
+    category_ids: Mapped[list[uuid.UUID] | None] = mapped_column(
+        JSON,
+        nullable=True,
+        comment="ID категорий из classifier (может быть несколько)",
     )
