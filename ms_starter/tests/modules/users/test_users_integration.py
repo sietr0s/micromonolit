@@ -26,6 +26,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -93,18 +94,24 @@ class TestUsersCRUD:
         client = test_client_with_db
 
         # Создаём Auth и профиль
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "get-by-id@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "get-by-id@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
-        profile_create_resp = await client.post("/internal/users/", json={
-            "auth_id": auth_id,
-            "first_name": "Петр",
-            "last_name": "Петров",
-        })
+        profile_create_resp = await client.post(
+            "/internal/users/",
+            json={
+                "auth_id": auth_id,
+                "first_name": "Петр",
+                "last_name": "Петров",
+            },
+        )
         profile_id = profile_create_resp.json()["id"]
 
         # Получаем профиль по ID
@@ -124,19 +131,25 @@ class TestUsersCRUD:
         client = test_client_with_db
 
         # Создаём Auth и профиль
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "update-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "update-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
-        profile_create_resp = await client.post("/internal/users/", json={
-            "auth_id": auth_id,
-            "first_name": "Старое",
-            "last_name": "Имя",
-            "bio": "Старая биография",
-        })
+        profile_create_resp = await client.post(
+            "/internal/users/",
+            json={
+                "auth_id": auth_id,
+                "first_name": "Старое",
+                "last_name": "Имя",
+                "bio": "Старая биография",
+            },
+        )
         profile_id = profile_create_resp.json()["id"]
 
         # Обновляем профиль (PATCH)
@@ -160,18 +173,24 @@ class TestUsersCRUD:
         client = test_client_with_db
 
         # Создаём Auth и профиль
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "delete-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "delete-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
-        profile_create_resp = await client.post("/internal/users/", json={
-            "auth_id": auth_id,
-            "first_name": "Удалить",
-            "last_name": "Профиль",
-        })
+        profile_create_resp = await client.post(
+            "/internal/users/",
+            json={
+                "auth_id": auth_id,
+                "first_name": "Удалить",
+                "last_name": "Профиль",
+            },
+        )
         profile_id = profile_create_resp.json()["id"]
 
         # Удаляем профиль
@@ -195,19 +214,25 @@ class TestUsersCRUD:
         profile_ids = []
 
         for i in range(3):
-            register_resp = await client.post("/internal/auth/", json={
-                "identifier": f"filter-test-{i}@test.com",
-                "identifier_type": "email",
-                "hashed_password": "testpassword123",
-            })
+            register_resp = await client.post(
+                "/internal/auth/",
+                json={
+                    "identifier": f"filter-test-{i}@test.com",
+                    "identifier_type": "email",
+                    "hashed_password": "testpassword123",
+                },
+            )
             auth_id = register_resp.json()["id"]
             auth_ids.append(auth_id)
 
-            profile_create_resp = await client.post("/internal/users/", json={
-                "auth_id": auth_id,
-                "first_name": f"User{i}",
-                "last_name": "Test",
-            })
+            profile_create_resp = await client.post(
+                "/internal/users/",
+                json={
+                    "auth_id": auth_id,
+                    "first_name": f"User{i}",
+                    "last_name": "Test",
+                },
+            )
             profile_ids.append(profile_create_resp.json()["id"])
 
         # Получаем всех пользователей

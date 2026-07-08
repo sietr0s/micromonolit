@@ -52,9 +52,7 @@ class TestTelegramModel:
         assert telegram.telegram_first_name == "Test"
         assert telegram.telegram_last_name == "User"
 
-    async def test_telegram_unique_telegram_id(
-        self, db_session: AsyncSession, telegram_data: dict
-    ):
+    async def test_telegram_unique_telegram_id(self, db_session: AsyncSession, telegram_data: dict):
         """telegram_id должен быть уникальным."""
         telegram1 = Telegram(**telegram_data)
         db_session.add(telegram1)
@@ -102,9 +100,7 @@ class TestTelegramModel:
         user_with_telegram = result.unique().scalar_one()
 
         result = await db_session.execute(
-            select(Telegram)
-            .options(selectinload(Telegram.user))
-            .where(Telegram.id == telegram.id)
+            select(Telegram).options(selectinload(Telegram.user)).where(Telegram.id == telegram.id)
         )
         telegram_with_user = result.unique().scalar_one()
 

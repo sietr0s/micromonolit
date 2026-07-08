@@ -1,204 +1,311 @@
-# Запуск и развёртывание
+# Развёртывание приложения (Deployment)
+
+Это руководство описывает процесс развёртывания приложения ms_starter в различных окружениях.
+
+---
+
+## Содержание
+
+1. [Локальная разработка](#локальная-разработка)
+2. [Docker Compose](#docker-compose)
+3. [Production](#production)
+4. [Миграции БД](#миграции-бд)
+5. [Мониторинг и логирование](#мониторинг-и-логирование)
+
+---
 
 ## Локальная разработка
 
-### Установка
+### Требования
+
+- Python 3.11+
+- PostgreSQL 15+
+- pip или uv
+
+### Быстрый старт
 
 ```bash
-python3.12 -m venv venv
-source venv/bin/activate
+# 1. Клонирование репозитория
+git clone <repository-url>
+cd ms_starter
+
+# 2. Создание виртуального окружения
+python3.11 -m venv venv
+source venv/bin/activate  # Linux/Mac
+# или
+venv\Scripts\activate  # Windows
+
+# 3. Установка зависимостей
 pip install -r requirements.txt
-```
 
-### Настройка окружения
-
-```bash
+# 4. Настройка окружения
 cp .env.example .env
-```
+# Отредактируйте .env, установите TG_API_ID, TG_API_HASH, JWT_SECRET_KEY
 
-Отредактируйте `.env`:
+# 5. Запуск PostgreSQL (если не установлен локально)
+docker-compose up -d db
 
-```env
-# Обязательно укажите реальный URL БД и секретный ключ
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/modular_monolith
-JWT_SECRET_KEY=your-secret-key-here
-```
+# 6. Применение миграций
+alembic upgrade head
 
-### Запуск
-
-```bash
+# 7. Запуск сервера
 uvicorn src.main:app --reload
-```
 
-- Приложение: `http://localhost:8000`
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-
-### Тесты
-
-```bash
-pytest tests/ -v
-```
-
-Тесты используют SQLite в памяти — не требуют PostgreSQL.
-
-### Линтинг
-
-```bash
-ruff check src/ tests/
-```
-
-Автофикс:
-
-```bash
-ruff check src/ tests/ --fix
+# Swagger UI: http://localhost:8000/docs
 ```
 
 ---
 
-## Переменные окружения
+## Docker Compose
 
-| Переменная | По умолчанию | Описание |
-|------------|--------------|----------|
-| `DATABASE_URL` | `postgresql+asyncpg://...` | URL подключения к PostgreSQL |
-| `DATABASE_POOL_SIZE` | `5` | Размер пула подключений |
-| `JWT_SECRET_KEY` | — | Секретный ключ для JWT (**обязательно сменить!**) |
-| `JWT_ALGORITHM` | `HS256` | Алгоритм подписи JWT |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Время жизни токена (минуты) |
-| `MESSAGE_BUS` | `in_memory` | Реализация шины: `in_memory` или `kafka` |
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Адрес Kafka-брокера |
-| `KAFKA_GROUP_ID` | `modular-monolith` | ID consumer group Kafka |
-| `APP_TITLE` | `Modular Monolith` | Название приложения в Swagger |
-| `DEBUG` | `false` | Режим отладки (SQL-логирование) |
-| `TG_API_ID` | `0` | API ID из my.telegram.org (**обязательно для Telegram**) |
-| `TG_API_HASH` | — | API Hash из my.telegram.org (**обязательно для Telegram**) |
-| `TG_SESSION_DIR` | `sessions` | Директория для хранения session-файлов Telethon |
-| `SMTP_HOST` | `localhost` | SMTP сервер |
-| `SMTP_PORT` | `587` | Порт SMTP |
-| `SMTP_USERNAME` | — | Логин SMTP |
-| `SMTP_PASSWORD` | — | Пароль SMTP |
-| `SMTP_USE_TLS` | `true` | Использовать TLS |
-| `SMTP_FROM_EMAIL` | `noreply@example.com` | Email отправителя |
-| `SMTP_FROM_NAME` | `App` | Имя отправителя |
-| `TEMPLATES_DIR` | `templates` | Директория файловых Jinja2-шаблонов |
-| `MEDIA_STORAGE_PROVIDER` | `local` | Провайдер хранилища: `local` (LocalStorage), `s3` (будущее) |
-| `MEDIA_STORAGE_PATH` | `uploads` | Директория для хранения файлов |
-| `MEDIA_MAX_SIZE_MB` | `5` | Максимальный размер файла (MB) |
+### Базовый запуск (приложение + PostgreSQL)
+
+```bash
+docker-compose up -d
+```
+
+**Порты:**
+- `8000:8000` — приложение
+- `5432:5432` — PostgreSQL (только для разработки!)
+
+**Тома:**
+- `./sessions:/app/sessions` — сессии Telegram
+- `./templates:/app/templates:ro` — шаблоны уведомлений
+
+### С Kafka
+
+```bash
+docker-compose --profile kafka up -d
+```
+
+Запускает дополнительные сервисы:
+- Zookeeper: `2181`
+- Kafka: `9092`, `29092`
+
+### С pgAdmin
+
+```bash
+docker-compose --profile admin up -d
+```
+
+**Важно:** Требуется установить `PGADMIN_PASSWORD` в `.env`!
+
+```bash
+# .env
+PGADMIN_PASSWORD=your_secure_password_here
+```
+
+**Порт pgAdmin:** `5050:80`
 
 ---
 
-## Переключение на Kafka
+## Production
 
-### 1. Запустите Kafka
+### Требования к безопасности
+
+1. **Смените все пароли по умолчанию:**
+   ```bash
+   # .env
+   POSTGRES_PASSWORD=<secure-random-password>
+   JWT_SECRET_KEY=<secure-random-key>
+   PGADMIN_PASSWORD=<secure-random-password>
+   ```
+
+2. **Отключите создание таблиц при старте:**
+   ```bash
+   CREATE_TABLES_ON_STARTUP=False
+   ```
+
+3. **Не экспортируйте порт БД:**
+   Удалите строку `ports: - "5432:5432"` из `docker-compose.yml` для БД.
+
+4. **Используйте secrets:**
+   Для Docker Swarm или Kubernetes используйте secrets для чувствительных данных.
+
+### Переменные окружения для production
 
 ```bash
-# Docker Compose (пример)
-docker-compose up -d kafka zookeeper
-```
+# БД
+DB_HOST=postgres-service.internal
+DB_PORT=5432
+DB_USER=app_user
+DB_PASSWORD=<secure-password>
+DB_NAME=modular_monolith
+DATABASE_POOL_SIZE=20
 
-### 2. Обновите `.env`
+# JWT
+JWT_SECRET_KEY=<cryptographically-secure-key>
+JWT_ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
 
-```env
+# Приложение
+DEBUG=False
+PORT=8000
+CREATE_TABLES_ON_STARTUP=False
+
+# Шина сообщений
 MESSAGE_BUS=kafka
-KAFKA_BOOTSTRAP_SERVERS=localhost:9092
-KAFKA_GROUP_ID=modular-monolith
+KAFKA_BOOTSTRAP_SERVERS=kafka-1:9092,kafka-2:9092,kafka-3:9092
+
+# Telegram
+TG_API_ID=<your-api-id>
+TG_API_HASH=<your-api-hash>
+TG_SESSION_DIR=/app/sessions
+
+# SMTP
+SMTP_HOST=smtp.provider.com
+SMTP_PORT=587
+SMTP_USERNAME=<username>
+SMTP_PASSWORD=<password>
+SMTP_USE_TLS=True
+SMTP_FROM_EMAIL=noreply@yourdomain.com
+SMTP_FROM_NAME=Your App
+
+# Media
+MEDIA_STORAGE_PROVIDER=s3
+AWS_ACCESS_KEY_ID=<key>
+AWS_SECRET_ACCESS_KEY=<secret>
+AWS_S3_BUCKET_NAME=your-bucket
+AWS_S3_REGION=us-east-1
 ```
 
-### 3. Перезапустите приложение
+### Docker Swarm
 
 ```bash
-uvicorn src.main:app --reload
+# Создайте secrets
+echo "<secure-password" | docker secret create postgres_password -
+echo "<secure-key" | docker secret create jwt_secret -
+
+# Развёртывание
+docker stack deploy -c docker-compose.prod.yml ms_starter
 ```
 
-При `MESSAGE_BUS=kafka` приложение автоматически использует:
-- `KafkaProducerBus` вместо `InMemoryProducer`
-- `KafkaConsumerRouter` вместо `InMemoryConsumer`
+### Kubernetes
 
-Бизнес-логика модулей **не меняется** — они зависят от интерфейса `MessageBus`.
+Создайте манифесты:
+- `deployment.yaml` — Deployment для приложения
+- `service.yaml` — Service для балансировки
+- `configmap.yaml` — ConfigMap для переменных окружения
+- `secret.yaml` — Secret для чувствительных данных
+- `ingress.yaml` — Ingress для внешнего доступа
 
 ---
 
-## Вынос модуля в микросервис
+## Миграции БД
 
-Когда модуль нужно выделить в отдельный сервис:
+### Alembic конфигурация
 
-### 1. Скопируйте модуль
-
-Скопируйте `src/modules/<module_name>/` в новый проект.
-
-### 2. Скопируйте общие абстракции
-
-В новый проект понадобятся:
-- `src/base/` — BaseModel, BaseRepository, BaseService
-- `src/core/config.py` — Settings
-- `src/core/database.py` — подключение к БД
-- `src/core/exceptions.py` — исключения
-- `src/core/security.py` — JWT (если нужно)
-- `src/bus/` — шина сообщений
-
-### 3. Замените InMemory на Kafka
-
-В новом сервисе установите `MESSAGE_BUS=kafka`. Модуль уже умеет работать с Kafka — ничего менять не нужно.
-
-### 4. Обновите DI-контейнер
-
-Создайте собственный `dependencies.py` в новом сервисе. Если модуль обращался к данным другого модуля — замените репозиторий на HTTP-клиент:
-
-```python
-# Было (монолит):
-class UserRepository(BaseRepository[User]):
-    async def get_by_auth_id(self, session, auth_id): ...
-
-# Стало (микросервис):
-class UserHTTPClient:
-    def __init__(self, http_client: httpx.AsyncClient):
-        self._client = http_client
-
-    async def get_by_auth_id(self, _, auth_id):
-        response = await self._client.get(f"/users/{auth_id}")
-        return response.json()
+```bash
+# alembic.ini
+sqlalchemy.url = postgresql+asyncpg://user:password@host:5432/dbname
 ```
 
-### 5. Обновите main.py
+### Создание миграции
 
-Подключите только нужные роутеры и обработчики:
+```bash
+# Автогенерация миграции на основе моделей
+alembic revision --autogenerate -m "Description of changes"
 
-```python
-app = FastAPI(lifespan=lifespan)
-app.include_router(my_module_router, prefix="/my-module")
+# Просмотр SQL без применения
+alembic upgrade head --sql
 ```
 
-### Что НЕ меняется
+### Применение миграций
 
-- **Бизнес-логика** в `service.py` — остаётся без изменений
-- **События** — топики и форматы те же самые
-- **API-схемы** — Pydantic-модели те же
-- **Обработчики** — подписки на шину те же
+```bash
+# Применить все миграции
+alembic upgrade head
+
+# Откатить на одну миграцию
+alembic downgrade -1
+
+# Откатить к конкретной ревизии
+alembic downgrade <revision-id>
+```
+
+### Миграции в Docker
+
+```bash
+# Запуск миграций в контейнере
+docker-compose exec app alembic upgrade head
+
+# Или через отдельный сервис
+docker-compose run --rm app alembic upgrade head
+```
 
 ---
 
-## Настройка Telegram-модуля
+## Мониторинг и логирование
 
-### 1. Получите API credentials
+### Health Check
 
-1. Перейдите на [my.telegram.org](https://my.telegram.org)
-2. Создайте приложение → получите `API ID` и `API Hash`
+Эндпоинт для проверки здоровья:
 
-### 2. Укажите в `.env`
-
-```env
-TG_API_ID=12345678
-TG_API_HASH=your_api_hash_here
-TG_SESSION_DIR=sessions
+```bash
+GET /health
+Response: {"status": "ok"}
 ```
 
-### 3. Запустите приложение
+**Docker Compose:**
 
-При старте приложение:
-- Создаёт директорию `sessions/` (если не существует)
-- Подключает все ранее авторизованные Telegram-аккаунты
-- Начинает слушать входящие сообщения
+```yaml
+healthcheck:
+  test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 40s
+```
 
-### Восстановление сессий
+### Логирование
 
-При перезапуске приложения все аккаунты с `is_connected=True` автоматически подключаются из session-файлов. Если сессия устарела — аккаунт помечается как отключённый.
+**Уровни логирования:**
+- `DEBUG` — детальная отладка
+- `INFO` — нормальные события
+- `WARNING` — предупреждения
+- `ERROR` — ошибки
+- `CRITICAL` — критические ошибки
+
+**Настройка уровня:**
+
+```bash
+# .env
+LOG_LEVEL=INFO
+```
+
+### Сбор логов
+
+**Docker:**
+```bash
+# Просмотр логов
+docker-compose logs -f app
+
+# Логирование в файл
+docker-compose logs -f app > app.log
+```
+
+**Production:**
+- Используйте централизованные системы: ELK Stack, Graylog, Splunk
+- Настройте алерты на ошибки (Prometheus + Alertmanager)
+
+---
+
+## Чек-лист перед развёртыванием
+
+- [ ] Все пароли изменены на уникальные
+- [ ] `DEBUG=False`
+- [ ] `CREATE_TABLES_ON_STARTUP=False`
+- [ ] Миграции применены
+- [ ] Health check настроен
+- [ ] Логирование настроено
+- [ ] Бэкапы БД настроены
+- [ ] Мониторинг настроен
+- [ ] Секреты защищены (не в git!)
+
+---
+
+## Ссылки
+
+- [Docker Compose documentation](https://docs.docker.com/compose/)
+- [Alembic documentation](https://alembic.sqlalchemy.org/)
+- [FastAPI deployment](https://fastapi.tiangolo.com/deployment/)

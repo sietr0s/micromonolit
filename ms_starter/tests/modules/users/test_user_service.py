@@ -19,11 +19,14 @@ from tests.conftest import MockBus
 async def existing_auth_id(db_session: AsyncSession) -> uuid.UUID:
     """Создаёт AuthAccount и возвращает его ID для тестов."""
     repo = AuthRepository()
-    account = await repo.create(db_session, {
-        "identifier": "user_test@test.com",
-        "identifier_type": "email",
-        "hashed_password": "hashed",
-    })
+    account = await repo.create(
+        db_session,
+        {
+            "identifier": "user_test@test.com",
+            "identifier_type": "email",
+            "hashed_password": "hashed",
+        },
+    )
     return account.id
 
 
@@ -99,9 +102,7 @@ class TestUserService:
 
         # Обновляем
         update_data = {"first_name": "Новое", "bio": "Тестовая биография"}
-        updated = await user_service.update_profile(
-            db_session, existing_auth_id, update_data
-        )
+        updated = await user_service.update_profile(db_session, existing_auth_id, update_data)
         assert updated.first_name == "Новое"
         assert updated.bio == "Тестовая биография"
 
@@ -119,9 +120,7 @@ class TestUserService:
         )
 
         # Создаём профиль (публикуется profile.created)
-        await service.create_user_profile(
-            db_session, existing_auth_id, {}
-        )
+        await service.create_user_profile(db_session, existing_auth_id, {})
         mock_bus.published.clear()
 
         # Обновляем
@@ -146,9 +145,7 @@ class TestUserService:
         )
 
         # Создаём с именем
-        await service.create_user_profile(
-            db_session, existing_auth_id, {"first_name": "Имя"}
-        )
+        await service.create_user_profile(db_session, existing_auth_id, {"first_name": "Имя"})
         mock_bus.published.clear()
 
         # "Обновляем" тем же именем

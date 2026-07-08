@@ -26,3 +26,9 @@ htmlcov/
 
 # Миграции (генерируются локально)
 # alembic/versions/ — не игнорируем, миграции в VCS
+
+# Временная документация
+docs/ALL_DOCS_TEMP.md
+
+# Pre-commit
+.pre-commit-cache/

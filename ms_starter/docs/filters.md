@@ -1,246 +1,253 @@
-# Универсальная фильтрация запросов
+# Универсальная фильтрация (Filters)
 
-## Обзор
+В проекте реализована универсальная система фильтрации для репозиториев и внутренних роутов. Фильтрация позволяет динамически строить SQL-запросы на основе URL-параметров.
 
-Модуль `src/base/filters.py` предоставляет механизм универсальной фильтрации для SQLAlchemy-запросов. Используется в внутренних роутах (`/internal/`) для динамической фильтрации данных без хардкода условий в коде.
+---
 
-## Расположение
+## Содержание
 
+1. [Базовое использование](#базовое-использование)
+2. [Операторы](#операторы)
+3. [Примеры](#примеры)
+4. [Использование в роутерах](#использование-в-роутерах)
+5. [Использование в репозиториях](#использование-в-репозиториях)
+6. [Комбинирование фильтров](#комбинирование-фильтров)
+
+---
+
+## Базовое использование
+
+Формат параметра фильтра: `field+operator+value`
+
+**Пример URL:**
 ```
-src/base/filters.py
+GET /internal/users/?filters=auth_id+eq+550e8400-e29b-41d4-a716-446655440000
 ```
 
-> **Примечание:** Файл находится в `src/base/`, а не в `src/core/`, как указано в некоторых местах документации.
+**Парсинг фильтров:**
+```python
+from src.base.filters import parse_filters, apply_filters
+from sqlalchemy import select
 
-## Архитектура
+# Парсинг строковых фильтров из URL
+filters = parse_filters([
+    "auth_id+eq+550e8400-e29b-41d4-a716-446655440000",
+    "email+eq+test@example.com"
+])
 
-### Операторы фильтрации
+# Применение к SQLAlchemy запросу
+stmt = select(MyModel)
+stmt = apply_filters(stmt, MyModel, filters)
+```
 
-Поддерживаемые операторы определены в `FilterOperator`:
+---
+
+## Операторы
 
 | Оператор | Описание | Пример |
 |----------|----------|--------|
-| `eq` | Равно (`=`) | `auth_id+eq+550e8400-...` |
-| `ne` | Не равно (`!=`) | `status+ne+deleted` |
-| `gt` | Больше (`>`) | `age+gt+18` |
-| `ge` | Больше или равно (`>=`) | `age+ge+18` |
-| `lt` | Меньше (`<`) | `age+lt+65` |
-| `le` | Меньше или равно (`<=`) | `age+le+65` |
-| `like` | LIKE (регистрозависимый) | `name+like+%test%` |
-| `ilike` | ILIKE (регистронезависимый) | `name+ilike+%ivan%` |
-| `in` | В списке | `status+in+active,pending` |
+| `eq` | Равно | `status+eq+active` |
+| `ne` | Не равно | `role+ne+admin` |
+| `gt` | Больше | `age+gt+18` |
+| `ge` | Больше или равно | `created_at+ge+2024-01-01` |
+| `lt` | Меньше | `price+lt+1000` |
+| `le` | Меньше или равно | `rating+le+5` |
+| `like` | LIKE (регистрозависимый) | `name+like+John%` |
+| `ilike` | ILIKE (регистронезависимый) | `email+ilike+%@gmail.com` |
+| `in` | IN (список значений) | `status+in+active,pending` |
 
-### Структура данных
+---
 
-#### `Filter`
+## Примеры
 
-Pydantic-модель, представляющая один фильтр:
-
-```python
-class Filter(PydanticModel):
-    field: str                # Имя поля модели
-    operator: FilterOperator  # Оператор сравнения
-    value: str                # Значение (для IN — строка через запятую)
+### Фильтрация по UUID
+```
+GET /internal/users/?filters=auth_id+eq+550e8400-e29b-41d4-a716-446655440000
 ```
 
-## API
-
-### `parse_filters(raw: list[str]) -> list[Filter]`
-
-Парсит список строк формата `field+operator+value` в объекты `Filter`.
-
-**Параметры:**
-- `raw` — список строк, например: `["auth_id+eq+uuid", "email+ilike+%test%"]`
-
-**Возвращает:**
-- Список объектов `Filter`
-- Некорректные строки silently пропускаются
-
-**Пример:**
-```python
-raw_filters = ["auth_id+eq+550e8400-e29b-41d4-a716-446655440000", "email+ilike+%test%"]
-filters = parse_filters(raw_filters)
-# Результат: [Filter(field="auth_id", operator=FilterOperator.EQ, value="550e8400-..."), ...]
+### Фильтрация по строке
+```
+GET /internal/users/?filters=email+eq+test@example.com
 ```
 
-### `apply_filters(stmt: Select, model: type, filters: list[Filter]) -> Select`
+### Фильтрация по числу
+```
+GET /internal/offers/?filters=salary_from+gt+100000
+```
 
-Применяет список фильтров к SQLAlchemy `select()`-запросу.
+### Фильтрация по дате
+```
+GET /internal/logs/?filters=created_at+ge+2024-01-01
+```
 
-**Параметры:**
-- `stmt` — исходный SQLAlchemy select-запрос
-- `model` — SQLAlchemy модель (для доступа к полям)
-- `filters` — список объектов `Filter`
+### Фильтрация с LIKE
+```
+GET /internal/users/?filters=first_name+like+Alex%
+```
 
-**Возвращает:**
-- Модифицированный select-запрос (immutable pattern)
+### Фильтрация с IN
+```
+GET /internal/offers/?filters=status+in+active,pending,closed
+```
 
-**Особенности:**
-- Неизвестные поля модели silently пропускаются
-- Возвращает новый объект запроса (не мутирует исходный)
+### Комбинированные фильтры
+```
+GET /internal/offers/?filters=salary_from+gt+100000&filters=location+eq+Moscow
+```
 
-**Пример:**
+---
+
+## Использование в роутерах
+
+### Внутренние роуты (/internal/)
+
 ```python
+from fastapi import APIRouter, Query
 from sqlalchemy import select
-from src.modules.users.models import User
 from src.base.filters import parse_filters, apply_filters
-
-# Исходный запрос
-stmt = select(User)
-
-# Применяем фильтры
-raw = ["auth_id+eq+550e8400-e29b-41d4-a716-446655440000"]
-filters = parse_filters(raw)
-stmt = apply_filters(stmt, User, filters)
-
-# Выполняем
-result = await session.execute(stmt)
-```
-
-## Использование в роутах
-
-Все роуты, возвращающие списки, поддерживают фильтрацию через параметр `filters`:
-
-### Пример: `/internal/users/`
-
-```python
-from fastapi import APIRouter
-from sqlalchemy import select
-from src.core.database import get_db_session
 from src.modules.users.models import User
-from src.base.filters import parse_filters, apply_filters
 
-router = APIRouter(prefix="/internal/users", tags=["Internal Users"])
-
+router = APIRouter()
 
 @router.get("/")
 async def get_users(
-    filters: list[str] = Query(default_factory=list, description="field+operator+value"),
-    db_session=Depends(get_db_session),
+    filters: list[str] = Query(default=[]),
+    skip: int = 0,
+    limit: int = 100,
 ):
-    stmt = select(User)
-
-    # Применяем фильтры
-    if filters:
-        parsed_filters = parse_filters(filters)
-        stmt = apply_filters(stmt, User, parsed_filters)
-
-    result = await db_session.execute(stmt)
-    users = result.scalars().all()
-
-    return users
-```
-
-**Запрос:**
-```
-GET /internal/users/?filters=auth_id+eq+550e8400-...&filters=email+ilike+%test%
-```
-
-### Доступные эндпоинты с фильтрацией
-
-| Модуль | Эндпоинт | Описание |
-|--------|----------|----------|
-| **users** | `GET /internal/users/` | Список пользователей |
-| **media** | `GET /internal/media/` | Список файлов |
-| **notifications** | `GET /notifications/templates/` | Список шаблонов уведомлений |
-| **notifications** | `GET /notifications/history/` | История отправленных уведомлений |
-| **telegram_clients** | `GET /telegram/` | Список Telegram-аккаунтов пользователя |
-
-**Примеры запросов:**
-
-```bash
-# Фильтрация файлов по имени
-GET /internal/media/?filters=filename+like+report
-
-# Фильтрация шаблонов по типу канала
-GET /notifications/templates/?filters=channel+eq+email
-
-# Фильтрация аккаунтов по статусу подключения
-GET /telegram/?filters=is_connected+eq+true
-
-# Комбинированная фильтрация
-GET /internal/media/?filters=is_public+eq+true&filters=filename+like+doc
-```
-
-## Тестирование
-
-Фильтры легко тестируются благодаря чистым функциям:
-
-```python
-from src.base.filters import parse_filters, apply_filters, FilterOperator
-
-
-def test_parse_filters():
-    raw = ["age+gt+18", "status+eq+active"]
-    result = parse_filters(raw)
+    """
+    Получить список пользователей с фильтрацией.
     
-    assert len(result) == 2
-    assert result[0].field == "age"
-    assert result[0].operator == FilterOperator.GT
-    assert result[0].value == "18"
-
-
-def test_apply_filters():
-    from src.modules.users.models import User
-    from sqlalchemy import select
-
+    Пример:
+    GET /internal/users/?filters=auth_id+eq+550e8400&filters=email+eq+test@test.com
+    """
+    parsed_filters = parse_filters(filters)
+    
     stmt = select(User)
-    filters = parse_filters(["auth_id+eq+550e8400-..."])
-    stmt = apply_filters(stmt, User, filters)
-
-    # Проверка сгенерированного SQL
-    print(stmt)  # SELECT ... WHERE auth_id = :param_1
+    stmt = apply_filters(stmt, User, parsed_filters)
+    stmt = stmt.offset(skip).limit(limit)
+    
+    result = await session.execute(stmt)
+    return result.scalars().all()
 ```
 
-## Особенности реализации
+---
 
-### Обработка `IN` оператора
+## Использование в репозиториях
 
-Значение для `in` передаётся как строка через запятую:
+### Кастомные методы с фильтрацией
 
 ```python
-# Вход
-"status+in+active,pending,deleted"
+from src.base.repository import BaseRepository
+from src.base.filters import parse_filters, apply_filters
+from src.modules.users.models import User
 
-# Парсинг
-Filter(field="status", operator=FilterOperator.IN, value="active,pending,deleted")
+class UserRepository(BaseRepository[User]):
+    """Репозиторий профилей пользователей."""
 
-# Применение
-col.in_("active,pending,deleted".split(","))  # ['active', 'pending', 'deleted']
+    async def get_list(
+        self,
+        session: AsyncSession,
+        filters: list[str] | None = None,
+        skip: int = 0,
+        limit: int = 100,
+    ):
+        """
+        Получить список пользователей с фильтрацией.
+        
+        Args:
+            session: SQLAlchemy async session
+            filters: Список строк фильтрации (например, ["auth_id+eq+..."])
+            skip: Пропуск первых N записей
+            limit: Максимальное количество записей
+        
+        Returns:
+            Список пользователей
+        """
+        from sqlalchemy import select
+        
+        stmt = select(User)
+        
+        if filters:
+            parsed = parse_filters(filters)
+            stmt = apply_filters(stmt, User, parsed)
+        
+        stmt = stmt.offset(skip).limit(limit)
+        result = await session.execute(stmt)
+        return result.scalars().all()
 ```
 
-### Silent пропуск ошибок
+---
 
-- Некорректные строки в `parse_filters` пропускаются без ошибки
-- Неизвестные поля модели в `apply_filters` пропускаются без ошибки
+## Комбинирование фильтров
 
-Это позволяет использовать фильтры в API без риска 500-х ошибок при некорректном запросе.
+### Множественные фильтры по одному полю
 
-### Типы значений
+```
+GET /internal/offers/?filters=salary_from+gt+100000&filters=salary_from+lt+500000
+```
 
-Все значения передаются как `str`. Преобразование типов происходит неявно:
-- UUID — как строка (совпадает с SQLAlchemy)
-- Числа — SQLAlchemy автоматически конвертирует
-- Даты — как ISO 8601 строки
+### Фильтры по разным полям
 
-## Интеграция с Pydantic
+```
+GET /internal/offers/?filters=location+eq+Moscow&filters=salary_from+gt+100000&filters=status+eq+active
+```
 
-`Filter` использует Pydantic v2 для валидации:
+### Фильтры с пагинацией
+
+```
+GET /internal/offers/?filters=status+eq+active&skip=0&limit=20
+```
+
+---
+
+## Обработка ошибок
+
+### Некорректный формат фильтра
+
+Если формат фильтра не соответствует `field+operator+value`, будет выброшено исключение:
 
 ```python
-from pydantic import TypeAdapter
-from src.base.filters import Filter
+from src.base.filters import parse_filters
 
-adapter = TypeAdapter(list[Filter])
-data = [
-    {"field": "age", "operator": "gt", "value": "18"},
-    {"field": "status", "operator": "eq", "value": "active"}
-]
-filters = adapter.validate_python(data)
+try:
+    filters = parse_filters(["invalid_format"])
+except ValueError as e:
+    # Обработка ошибки
+    pass
 ```
 
-## См. также
+### Несуществующее поле
 
-- [Архитектура](architecture.md) — раздел "Фильтрация"
-- [Internal API](api.md#internal) — использование фильтров в `/internal/` роутах
-- [BaseRepository](architecture.md#слои-внутри-модуля) — где применяется фильтрация
+Если поле не существует в модели, SQLAlchemy выбросит исключение при выполнении запроса.
+
+### Некорректный тип значения
+
+Фильтрация автоматически приводит типы:
+- UUID: строка в формате UUID
+- int: целые числа
+- float: дробные числа
+- str: строки
+- datetime: ISO 8601 формат (YYYY-MM-DD)
+
+---
+
+## Расширение: кастомные операторы
+
+Для добавления собственных операторов расширьте `FilterOperator`:
+
+```python
+from src.base.filters import FilterOperator
+
+# Добавить новый оператор
+class CustomOperator(FilterOperator):
+    CONTAINS = "contains"  # Содержит значение
+    OVERLAPS = "overlaps"  # Пересекается со списком
+```
+
+---
+
+## Ссылки
+
+- [SQLAlchemy Core](https://docs.sqlalchemy.org/en/20/core/)
+- [FastAPI Query Parameters](https://fastapi.tiangolo.com/tutorial/query-params/)

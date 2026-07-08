@@ -27,6 +27,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -178,15 +179,19 @@ class TestMediaPublicAPI:
         client = test_client_with_db
 
         # Создаём Auth аккаунт
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "public-upload@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "public-upload@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
         # Получаем JWT токен
         from src.core.security import create_access_token
+
         token = create_access_token(auth_id, "user")
         headers = {"Authorization": f"Bearer {token}"}
 
@@ -195,7 +200,9 @@ class TestMediaPublicAPI:
         files = {"file": ("public_test.txt", io.BytesIO(file_content), "text/plain")}
         data = {"is_public": "true"}
 
-        upload_resp = await client.post("/public/media/upload", data=data, files=files, headers=headers)
+        upload_resp = await client.post(
+            "/public/media/upload", data=data, files=files, headers=headers
+        )
         assert upload_resp.status_code == 201
         uploaded = upload_resp.json()
         assert uploaded["filename"] == "public_test.txt"

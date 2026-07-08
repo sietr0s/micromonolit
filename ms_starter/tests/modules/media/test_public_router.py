@@ -24,6 +24,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -81,9 +82,7 @@ class TestPublicUpload:
         assert resp.status_code == 401
 
     @pytest.mark.asyncio
-    async def test_upload_success(
-        self, test_client_with_db: AsyncClient, auth_headers: dict
-    ):
+    async def test_upload_success(self, test_client_with_db: AsyncClient, auth_headers: dict):
         file_data = io.BytesIO(b"hello world")
         resp = await test_client_with_db.post(
             "/public/media/upload",
@@ -97,9 +96,7 @@ class TestPublicUpload:
         assert body["is_public"] is False
 
     @pytest.mark.asyncio
-    async def test_upload_public_file(
-        self, test_client_with_db: AsyncClient, auth_headers: dict
-    ):
+    async def test_upload_public_file(self, test_client_with_db: AsyncClient, auth_headers: dict):
         file_data = io.BytesIO(b"public content")
         resp = await test_client_with_db.post(
             "/public/media/upload",
@@ -113,9 +110,7 @@ class TestPublicUpload:
 
 class TestPublicGet:
     @pytest.mark.asyncio
-    async def test_get_public_file(
-        self, test_client_with_db: AsyncClient, auth_headers: dict
-    ):
+    async def test_get_public_file(self, test_client_with_db: AsyncClient, auth_headers: dict):
         file_data = io.BytesIO(b"public data")
         upload_resp = await test_client_with_db.post(
             "/public/media/upload",
@@ -147,9 +142,7 @@ class TestPublicGet:
 
 class TestPublicDownload:
     @pytest.mark.asyncio
-    async def test_download_public_file(
-        self, test_client_with_db: AsyncClient, auth_headers: dict
-    ):
+    async def test_download_public_file(self, test_client_with_db: AsyncClient, auth_headers: dict):
         file_data = io.BytesIO(b"download me")
         upload_resp = await test_client_with_db.post(
             "/public/media/upload",
@@ -188,9 +181,7 @@ class TestPublicDelete:
         assert resp.status_code == 401
 
     @pytest.mark.asyncio
-    async def test_delete_success(
-        self, test_client_with_db: AsyncClient, auth_headers: dict
-    ):
+    async def test_delete_success(self, test_client_with_db: AsyncClient, auth_headers: dict):
         file_data = io.BytesIO(b"to delete")
         upload_resp = await test_client_with_db.post(
             "/public/media/upload",
@@ -199,7 +190,5 @@ class TestPublicDelete:
         )
         file_id = upload_resp.json()["id"]
 
-        resp = await test_client_with_db.delete(
-            f"/public/media/{file_id}", headers=auth_headers
-        )
+        resp = await test_client_with_db.delete(f"/public/media/{file_id}", headers=auth_headers)
         assert resp.status_code == 204

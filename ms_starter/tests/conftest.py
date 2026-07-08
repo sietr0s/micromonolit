@@ -35,9 +35,7 @@ TEST_DATABASE_URL = "sqlite+aiosqlite://"
 
 # Создаём тестовый движок
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
-TestSessionLocal = async_sessionmaker(
-    test_engine, class_=AsyncSession, expire_on_commit=False
-)
+TestSessionLocal = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
 
 
 @pytest.fixture(scope="session")
@@ -136,11 +134,14 @@ async def auth_account(db_session: AsyncSession) -> Auth:
     from src.core.security import hash_password
 
     repo = AuthRepository()
-    account = await repo.create(db_session, {
-        "identifier": "test@example.com",
-        "identifier_type": "email",
-        "hashed_password": hash_password("testpassword"),
-    })
+    account = await repo.create(
+        db_session,
+        {
+            "identifier": "test@example.com",
+            "identifier_type": "email",
+            "hashed_password": hash_password("testpassword"),
+        },
+    )
     return account
 
 
@@ -148,11 +149,14 @@ async def auth_account(db_session: AsyncSession) -> Auth:
 async def existing_auth_id(db_session: AsyncSession) -> uuid.UUID:
     """Создаёт AuthAccount и возвращает его ID для тестов."""
     repo = AuthRepository()
-    account = await repo.create(db_session, {
-        "identifier": "existing@test.com",
-        "identifier_type": "email",
-        "hashed_password": "hashed",
-    })
+    account = await repo.create(
+        db_session,
+        {
+            "identifier": "existing@test.com",
+            "identifier_type": "email",
+            "hashed_password": "hashed",
+        },
+    )
     return account.id
 
 

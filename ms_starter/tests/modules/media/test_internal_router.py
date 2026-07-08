@@ -23,6 +23,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -98,9 +99,7 @@ class TestInternalDownload:
         )
         file_id = upload_resp.json()["id"]
 
-        resp = await test_client_with_db.get(
-            f"/internal/media/{file_id}/download"
-        )
+        resp = await test_client_with_db.get(f"/internal/media/{file_id}/download")
         assert resp.status_code == 200
         assert resp.content == b"download internal"
 

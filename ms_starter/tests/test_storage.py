@@ -86,9 +86,7 @@ class TestLocalStorage:
 
         # Обе задачи должны завершиться или быть в процессе
         # Если get_stream блокирует — sleep не выполнится
-        assert not task2.done() or task1.done(), (
-            "get_stream блокирует event loop!"
-        )
+        assert not task2.done() or task1.done(), "get_stream блокирует event loop!"
         result = await task1
         assert result == data
 

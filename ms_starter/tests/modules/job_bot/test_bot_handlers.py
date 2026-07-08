@@ -2,14 +2,15 @@
 Тесты обработчиков модуля job_bot (шлюз Telegram).
 """
 
-import pytest
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from src.bus.in_memory.producer import InMemoryProducer
 from src.core.bus_topics import BusTopics
 from src.modules.job_bot.handlers import (
-    register_outgoing_handlers,
     register_incoming_handlers,
+    register_outgoing_handlers,
 )
 from src.modules.job_bot.service import BotService
 

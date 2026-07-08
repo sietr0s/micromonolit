@@ -28,6 +28,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -60,11 +61,14 @@ class TestNotificationEndpoints:
         client = test_client_with_db
 
         # Создаём Auth аккаунт
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "notification-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "notification-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
         # Мокаем SMTP провайдер и template engine
@@ -98,11 +102,14 @@ class TestNotificationEndpoints:
         client = test_client_with_db
 
         # Создаём Auth аккаунт
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "render-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "render-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
         # Пытаемся отрендерить несуществующий шаблон

@@ -26,23 +26,29 @@ class TestNotificationTemplateRepository:
 
     @pytest.mark.asyncio
     async def test_create_template(self, db_session: AsyncSession, repo):
-        template = await repo.create(db_session, {
-            "name": "welcome",
-            "channel": "email",
-            "subject_template": "Hello {{ name }}",
-            "body_template": "<h1>Welcome {{ name }}</h1>",
-        })
+        template = await repo.create(
+            db_session,
+            {
+                "name": "welcome",
+                "channel": "email",
+                "subject_template": "Hello {{ name }}",
+                "body_template": "<h1>Welcome {{ name }}</h1>",
+            },
+        )
         assert template.name == "welcome"
         assert template.channel == "email"
         assert template.is_active is True
 
     @pytest.mark.asyncio
     async def test_get_by_name(self, db_session: AsyncSession, repo):
-        await repo.create(db_session, {
-            "name": "reset",
-            "channel": "email",
-            "body_template": "Reset link: {{ link }}",
-        })
+        await repo.create(
+            db_session,
+            {
+                "name": "reset",
+                "channel": "email",
+                "body_template": "Reset link: {{ link }}",
+            },
+        )
         found = await repo.get_by_name(db_session, "reset", "email")
         assert found is not None
         assert found.name == "reset"
@@ -54,12 +60,15 @@ class TestNotificationTemplateRepository:
 
     @pytest.mark.asyncio
     async def test_get_by_name_inactive_skipped(self, db_session: AsyncSession, repo):
-        await repo.create(db_session, {
-            "name": "inactive_tpl",
-            "channel": "email",
-            "body_template": "Inactive",
-            "is_active": False,
-        })
+        await repo.create(
+            db_session,
+            {
+                "name": "inactive_tpl",
+                "channel": "email",
+                "body_template": "Inactive",
+                "is_active": False,
+            },
+        )
         found = await repo.get_by_name(db_session, "inactive_tpl", "email")
         assert found is None
 
@@ -74,29 +83,35 @@ class TestNotificationLogRepository:
     @pytest.mark.asyncio
     async def test_create_log(self, db_session: AsyncSession, repo):
         auth_id = uuid.uuid4()
-        log = await repo.create(db_session, {
-            "auth_id": auth_id,
-            "channel": "email",
-            "template_name": "welcome",
-            "recipient": "test@test.com",
-            "subject": "Welcome",
-            "body": "<h1>Welcome</h1>",
-            "status": "sent",
-        })
+        log = await repo.create(
+            db_session,
+            {
+                "auth_id": auth_id,
+                "channel": "email",
+                "template_name": "welcome",
+                "recipient": "test@test.com",
+                "subject": "Welcome",
+                "body": "<h1>Welcome</h1>",
+                "status": "sent",
+            },
+        )
         assert log.status == "sent"
         assert log.recipient == "test@test.com"
 
     @pytest.mark.asyncio
     async def test_get_by_auth_id(self, db_session: AsyncSession, repo):
         auth_id = uuid.uuid4()
-        await repo.create(db_session, {
-            "auth_id": auth_id,
-            "channel": "email",
-            "template_name": "welcome",
-            "recipient": "test@test.com",
-            "body": "Hello",
-            "status": "sent",
-        })
+        await repo.create(
+            db_session,
+            {
+                "auth_id": auth_id,
+                "channel": "email",
+                "template_name": "welcome",
+                "recipient": "test@test.com",
+                "body": "Hello",
+                "status": "sent",
+            },
+        )
         logs = await repo.get_by_auth_id(db_session, auth_id)
         assert len(logs) == 1
         assert logs[0].auth_id == auth_id
@@ -215,20 +230,22 @@ class TestNotificationService:
         created = await service.create_template(db_session, data)
         await service.delete_template(db_session, created.id)
         from src.core.exceptions import NotFoundError
+
         with pytest.raises(NotFoundError):
             await service.get_template(db_session, created.id)
 
     @pytest.mark.asyncio
-    async def test_send_notification_with_db_template(
-        self, db_session: AsyncSession, service
-    ):
+    async def test_send_notification_with_db_template(self, db_session: AsyncSession, service):
         # Создаём шаблон в БД
-        await service.create_template(db_session, TemplateCreate(
-            name="greet",
-            channel="email",
-            subject_template="Hi {{ name }}",
-            body_template="Hello {{ name }}!",
-        ))
+        await service.create_template(
+            db_session,
+            TemplateCreate(
+                name="greet",
+                channel="email",
+                subject_template="Hi {{ name }}",
+                body_template="Hello {{ name }}!",
+            ),
+        )
 
         auth_id = uuid.uuid4()
         log = await service.send_notification(
@@ -245,9 +262,7 @@ class TestNotificationService:
         assert log.recipient == "ivan@test.com"
 
     @pytest.mark.asyncio
-    async def test_send_notification_no_template(
-        self, db_session: AsyncSession, service
-    ):
+    async def test_send_notification_no_template(self, db_session: AsyncSession, service):
         auth_id = uuid.uuid4()
         log = await service.send_notification(
             session=db_session,

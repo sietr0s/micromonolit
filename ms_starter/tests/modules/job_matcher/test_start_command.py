@@ -5,19 +5,16 @@
 и профиль пользователя (User) через клиенты.
 """
 
-import uuid
-
-import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.modules.auth.repository import AuthRepository
-from src.modules.users.repository import UserRepository
-from src.modules.job_matcher.models import Subscription, JobOffer
+from src.modules.job_matcher.models import JobOffer, Subscription
 from src.modules.job_matcher.repository import (
     JobOfferRepository,
     SubscriptionRepository,
 )
 from src.modules.job_matcher.service import JobMatcherService
+from src.modules.users.repository import UserRepository
 from tests.conftest import MockBus
 
 
@@ -52,18 +49,14 @@ class TestStartCommand:
 
         # Assert — проверяем, что Auth создан
         auth_repo = AuthRepository()
-        auth_account = await auth_repo.get_by_identifier(
-            db_session, f"tg_{chat_id}"
-        )
+        auth_account = await auth_repo.get_by_identifier(db_session, f"tg_{chat_id}")
         assert auth_account is not None
         assert auth_account.identifier == f"tg_{chat_id}"
         assert auth_account.identifier_type == "telegram"
 
         # Assert — проверяем, что User создан
         user_repo = UserRepository()
-        profile = await user_repo.get_by_auth_id(
-            db_session, auth_account.id
-        )
+        profile = await user_repo.get_by_auth_id(db_session, auth_account.id)
         assert profile is not None
         assert profile.auth_id == auth_account.id
 
@@ -91,22 +84,16 @@ class TestStartCommand:
 
         # Получаем auth_id из созданной записи
         auth_repo = AuthRepository()
-        auth_account = await auth_repo.get_by_identifier(
-            db_session, f"tg_{chat_id}"
-        )
+        auth_account = await auth_repo.get_by_identifier(db_session, f"tg_{chat_id}")
         assert auth_account is not None
 
         # Act — вызываем handle_subscribe
         mock_bus.published.clear()
-        await service.handle_subscribe(
-            session=db_session, chat_id=chat_id
-        )
+        await service.handle_subscribe(session=db_session, chat_id=chat_id)
 
         # Assert — проверяем, что подписка создана с правильным auth_id
         repo = SubscriptionRepository(model=Subscription)
-        sub = await repo.get_by_auth_id(
-            session=db_session, auth_id=auth_account.id
-        )
+        sub = await repo.get_by_auth_id(session=db_session, auth_id=auth_account.id)
         assert sub is not None
         assert sub.auth_id == auth_account.id
         assert sub.is_active is True
@@ -125,11 +112,14 @@ class TestStartCommand:
         from src.modules.auth.repository import AuthRepository
 
         auth_repo = AuthRepository()
-        account = await auth_repo.create(db_session, {
-            "identifier": "tg_777777",
-            "identifier_type": "telegram",
-            "hashed_password": "hashed",
-        })
+        account = await auth_repo.create(
+            db_session,
+            {
+                "identifier": "tg_777777",
+                "identifier_type": "telegram",
+                "hashed_password": "hashed",
+            },
+        )
 
         mock_bus = MockBus()
         service = JobMatcherService(

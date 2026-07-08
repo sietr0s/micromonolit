@@ -31,12 +31,42 @@
 | Действие | Почему |
 |----------|--------|
 | Прямой импорт модели другого модуля | `from src.modules.auth.models import Auth` из users — **нельзя** |
-| Прямой импорт сервиса другого модуля | `from src.modules.auth.service import AuthService` из users — **нельзя** |
-| Прямой импорт репозитория другого модуля | Жёсткая связанность, невозможно вынести модуль |
+| Прямой импорт сервиса другого модуля **из других модулей** | `from src.modules.auth.service import AuthService` из users — **нельзя** |
+| Прямой импорт репозитория другого модуля **из других модулей** | Жёсткая связанность, невозможно вынести модуль |
 | ForeignKey на таблицу другого модуля | Модули не могут жить в разных БД |
 | Общие таблицы между модулями | Нарушает принцип единого владельца данных |
 | Хардкод строк топиков | `"user.registered"` — опечатки, нет автодополнения |
 | Передача auth_id в схеме Create | ID из другого модуля — аргумент метода, не поле формы |
+
+### Исключение: core/clients
+
+**Важно:** Модуль `src/core/clients/` **разрешает** прямые импорты сервисов модулей. Это единственное исключение из правила изоляции.
+
+**Почему это исключение:**
+
+1. **Монолитная архитектура** — все модули в одном процессе, HTTP не нужен
+2. **План миграции** — при выносе в микросервисы клиенты будут переписаны на HTTP
+3. **Удобство** — не нужно дублировать код HTTP-клиентов в каждом модуле
+
+**Пример:**
+```python
+# ✅ Разрешено: src/core/clients/users_client.py
+from src.modules.users.service import UserService
+from src.modules.users.repository import UserRepository
+
+class UsersClient:
+    async def resolve_email_by_auth_id(self, auth_id: UUID) -> str | None:
+        # Прямой вызов сервиса
+```
+
+**Запрещено в других модулях:**
+```python
+# ❌ Запрещено: src/modules/notifications/service.py
+from src.modules.users.service import UserService  # Нельзя напрямую!
+
+# ✅ Правильно: использовать Clients
+from src.core.clients import UsersClient
+```
 
 ---
 

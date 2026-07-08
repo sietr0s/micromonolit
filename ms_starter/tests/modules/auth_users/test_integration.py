@@ -28,6 +28,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -125,6 +126,7 @@ class TestAuthUsersIntegration:
 
         # 3. Получаем токен для этого пользователя
         from src.core.security import create_access_token
+
         token = create_access_token(str(auth_id), "user")
 
         # 4. Получаем свой профиль через публичное API с JWT

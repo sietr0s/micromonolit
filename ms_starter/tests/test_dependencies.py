@@ -5,21 +5,20 @@
 экземпляры сервисов и репозиториев.
 """
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 from src.modules.auth.dependencies import get_auth_repository, get_auth_service
-from src.modules.users.dependencies import get_user_repository, get_user_service
-from src.modules.media.dependencies import get_stored_file_repository, get_media_service
+from src.modules.media.dependencies import get_media_service, get_stored_file_repository
 from src.modules.notifications.dependencies import (
-    get_notification_template_repository,
     get_notification_log_repository,
     get_notification_service,
+    get_notification_template_repository,
 )
 from src.modules.telegram_clients.dependencies import (
     get_telegram_account_repository,
     get_telegram_settings_repository,
 )
+from src.modules.users.dependencies import get_user_repository, get_user_service
 
 
 class TestAuthDependencies:
@@ -33,7 +32,6 @@ class TestAuthDependencies:
 
     def test_get_auth_service(self):
         """Сервис создаётся с репозиторием и шиной."""
-        from unittest.mock import MagicMock
 
         repo = get_auth_repository()
         bus = MagicMock()
@@ -53,7 +51,6 @@ class TestUserDependencies:
 
     def test_get_user_service(self):
         """Сервис пользователей создаётся с репозиторием и шиной."""
-        from unittest.mock import MagicMock
 
         repo = get_user_repository()
         bus = MagicMock()
@@ -74,7 +71,6 @@ class TestMediaDependencies:
 
     def test_get_media_service(self):
         """Сервис media создаётся с репозиторием, хранилищем и шиной."""
-        from unittest.mock import MagicMock
 
         repo = get_stored_file_repository()
         storage = MagicMock()
@@ -100,7 +96,6 @@ class TestNotificationDependencies:
 
     def test_get_notification_service(self):
         """Сервис уведомлений создаётся с репозиториями и провайдером."""
-        from unittest.mock import MagicMock
 
         template_repo = get_notification_template_repository()
         log_repo = get_notification_log_repository()

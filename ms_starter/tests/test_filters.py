@@ -16,10 +16,12 @@ class TestParseFilters:
         assert result[0].value == "test@test.com"
 
     def test_multiple_filters(self):
-        result = parse_filters([
-            "email+eq+test@test.com",
-            "age+gt+18",
-        ])
+        result = parse_filters(
+            [
+                "email+eq+test@test.com",
+                "age+gt+18",
+            ]
+        )
         assert len(result) == 2
 
     def test_value_with_plus_sign(self):
@@ -50,10 +52,12 @@ class TestApplyFilters:
     @pytest.fixture
     def model_class(self):
         from src.modules.auth.models import Auth
+
         return Auth
 
     def test_eq_filter(self, model_class):
         from sqlalchemy import select
+
         stmt = select(model_class)
         filters = [Filter(field="email", operator=FilterOperator.EQ, value="test@test.com")]
         result = apply_filters(stmt, model_class, filters)
@@ -61,6 +65,7 @@ class TestApplyFilters:
 
     def test_unknown_field_skipped(self, model_class):
         from sqlalchemy import select
+
         stmt = select(model_class)
         filters = [Filter(field="nonexistent", operator=FilterOperator.EQ, value="x")]
         result = apply_filters(stmt, model_class, filters)
@@ -69,6 +74,7 @@ class TestApplyFilters:
 
     def test_all_operators(self, model_class):
         from sqlalchemy import select
+
         stmt = select(model_class)
         for op in FilterOperator:
             filters = [Filter(field="email", operator=op, value="test")]

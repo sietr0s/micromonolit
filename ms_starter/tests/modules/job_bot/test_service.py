@@ -2,8 +2,9 @@
 Тесты BotService — отправка сообщений через Telegram-бота.
 """
 
-import pytest
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from src.modules.job_bot.service import BotService
 

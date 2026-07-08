@@ -4,19 +4,13 @@
 Проверяют, что handlers правильно делегируют в JobMatcherService.
 """
 
-import uuid
-
-import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from src.bus.in_memory.producer import InMemoryProducer
-from src.core.bus_topics import BusTopics
 from src.modules.job_matcher.handlers import (
+    register_offer_handlers,
     register_start_handlers,
     register_subscribe_handlers,
-    register_offer_handlers,
 )
-from src.modules.job_matcher.models import Subscription, JobOffer
+from src.modules.job_matcher.models import JobOffer, Subscription
 from src.modules.job_matcher.repository import (
     JobOfferRepository,
     SubscriptionRepository,

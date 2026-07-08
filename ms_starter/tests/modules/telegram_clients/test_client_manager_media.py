@@ -59,7 +59,7 @@ async def test_on_new_message_with_photo_uploads_to_storage(
                 "content_type": "image/jpeg",
                 "size_bytes": 1024,
                 "is_public": False,
-            }
+            },
         )
     )
 
@@ -78,6 +78,7 @@ async def test_on_new_message_with_photo_uploads_to_storage(
         def decorator(func):
             registered_handlers.append(func)
             return func
+
         return decorator
 
     mock_client.on = mock_on
@@ -161,6 +162,7 @@ async def test_on_new_message_with_media_upload_error(
         def decorator(func):
             registered_handlers.append(func)
             return func
+
         return decorator
 
     mock_client.on = mock_on
@@ -226,6 +228,7 @@ async def test_on_new_message_without_media(
         def decorator(func):
             registered_handlers.append(func)
             return func
+
         return decorator
 
     mock_client.on = mock_on
@@ -284,7 +287,7 @@ async def test_on_new_message_with_video_uploads_to_storage(
                 "content_type": "video/mp4",
                 "size_bytes": 2048,
                 "is_public": False,
-            }
+            },
         )
     )
 
@@ -301,6 +304,7 @@ async def test_on_new_message_with_video_uploads_to_storage(
         def decorator(func):
             registered_handlers.append(func)
             return func
+
         return decorator
 
     mock_client.on = mock_on

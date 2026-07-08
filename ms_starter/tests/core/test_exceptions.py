@@ -2,7 +2,6 @@
 Тесты исключений приложения.
 """
 
-
 from src.core.exceptions import (
     AppException,
     ConflictError,

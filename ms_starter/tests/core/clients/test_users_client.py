@@ -4,7 +4,6 @@
 
 import uuid
 
-import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.clients.users_client import UsersClient
@@ -29,9 +28,7 @@ class TestUsersClient:
         assert result is True
 
         repo = UserRepository()
-        profile = await repo.get_by_auth_id(
-            db_session, existing_auth_id
-        )
+        profile = await repo.get_by_auth_id(db_session, existing_auth_id)
         assert profile is not None
         assert profile.first_name == "Тестовый"
 
@@ -52,8 +49,6 @@ class TestUsersClient:
         # get_profile использует свою сессию — создаём профиль
         # напрямую через репозиторий
         repo = UserRepository()
-        profile = await repo.get_by_auth_id(
-            db_session, existing_auth_id
-        )
+        profile = await repo.get_by_auth_id(db_session, existing_auth_id)
         assert profile is not None
         assert profile.first_name == "Профиль"

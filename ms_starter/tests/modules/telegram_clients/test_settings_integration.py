@@ -27,6 +27,7 @@ async def test_client_with_db() -> AsyncGenerator[AsyncClient, None]:
     # Создаём таблицы
     async with test_engine.begin() as conn:
         from src.base.model import Base
+
         await conn.run_sync(Base.metadata.create_all)
 
     # Генератор сессий
@@ -59,11 +60,14 @@ class TestTelegramSettingsInternalAPI:
         client = test_client_with_db
 
         # Создаём Auth аккаунт
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "settings-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "settings-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
         # Создаём Telegram аккаунт через БД напрямую
@@ -90,8 +94,7 @@ class TestTelegramSettingsInternalAPI:
             "whitelist_chat_ids": [123456, 789012],
         }
         create_resp = await client.post(
-            f"/internal/telegram/{account_id}/settings",
-            json=settings_data
+            f"/internal/telegram/{account_id}/settings", json=settings_data
         )
 
         assert create_resp.status_code == 201
@@ -110,11 +113,14 @@ class TestTelegramSettingsInternalAPI:
         client = test_client_with_db
 
         # Создаём Auth аккаунт
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "get-settings-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "get-settings-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
         # Создаём Telegram аккаунт через БД
@@ -134,10 +140,7 @@ class TestTelegramSettingsInternalAPI:
             await session.commit()
 
         # Создаём настройки по умолчанию
-        create_resp = await client.post(
-            f"/internal/telegram/{account_id}/settings",
-            json={}
-        )
+        create_resp = await client.post(f"/internal/telegram/{account_id}/settings", json={})
         assert create_resp.status_code == 201
 
         # Получаем настройки
@@ -157,11 +160,14 @@ class TestTelegramSettingsInternalAPI:
         client = test_client_with_db
 
         # Создаём Auth аккаунт
-        register_resp = await client.post("/internal/auth/", json={
-            "identifier": "update-settings-test@test.com",
-            "identifier_type": "email",
-            "hashed_password": "testpassword123",
-        })
+        register_resp = await client.post(
+            "/internal/auth/",
+            json={
+                "identifier": "update-settings-test@test.com",
+                "identifier_type": "email",
+                "hashed_password": "testpassword123",
+            },
+        )
         auth_id = register_resp.json()["id"]
 
         # Создаём Telegram аккаунт через БД
@@ -183,14 +189,13 @@ class TestTelegramSettingsInternalAPI:
         # Создаём начальные настройки
         await client.post(
             f"/internal/telegram/{account_id}/settings",
-            json={"read_groups": True, "read_personal": True, "read_channels": True}
+            json={"read_groups": True, "read_personal": True, "read_channels": True},
         )
 
         # Обновляем настройки
         update_data = {"read_groups": False, "whitelist_chat_ids": [999888]}
         update_resp = await client.put(
-            f"/internal/telegram/{account_id}/settings",
-            json=update_data
+            f"/internal/telegram/{account_id}/settings", json=update_data
         )
 
         assert update_resp.status_code == 200

@@ -2,7 +2,6 @@
 Тесты модуля авторизации: сервис и репозиторий.
 """
 
-
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,11 +18,14 @@ class TestAuthRepository:
         self, db_session: AsyncSession, auth_repository: AuthRepository
     ):
         """Поиск существующего email."""
-        await auth_repository.create(db_session, {
-            "identifier": "find@test.com",
-            "identifier_type": "email",
-            "hashed_password": "hashed",
-        })
+        await auth_repository.create(
+            db_session,
+            {
+                "identifier": "find@test.com",
+                "identifier_type": "email",
+                "hashed_password": "hashed",
+            },
+        )
         found = await auth_repository.get_by_identifier(db_session, "find@test.com")
         assert found is not None
         assert found.identifier == "find@test.com"
@@ -33,11 +35,14 @@ class TestAuthRepository:
         self, db_session: AsyncSession, auth_repository: AuthRepository
     ):
         """Поиск существующего телефона."""
-        await auth_repository.create(db_session, {
-            "identifier": "+79991234567",
-            "identifier_type": "phone",
-            "hashed_password": "hashed",
-        })
+        await auth_repository.create(
+            db_session,
+            {
+                "identifier": "+79991234567",
+                "identifier_type": "phone",
+                "hashed_password": "hashed",
+            },
+        )
         found = await auth_repository.get_by_identifier(db_session, "+79991234567")
         assert found is not None
         assert found.identifier == "+79991234567"
@@ -47,11 +52,14 @@ class TestAuthRepository:
         self, db_session: AsyncSession, auth_repository: AuthRepository
     ):
         """Поиск существующего telegram username."""
-        await auth_repository.create(db_session, {
-            "identifier": "@testuser",
-            "identifier_type": "telegram",
-            "hashed_password": "hashed",
-        })
+        await auth_repository.create(
+            db_session,
+            {
+                "identifier": "@testuser",
+                "identifier_type": "telegram",
+                "hashed_password": "hashed",
+            },
+        )
         found = await auth_repository.get_by_identifier(db_session, "@testuser")
         assert found is not None
         assert found.identifier == "@testuser"
@@ -167,9 +175,7 @@ class TestAuthService:
         assert mock_bus.published[0][1]["identifier"] == "event@test.com"
         assert mock_bus.published[0][1]["identifier_type"] == "email"
 
-    async def test_login_email_success(
-        self, db_session: AsyncSession, auth_service: AuthService
-    ):
+    async def test_login_email_success(self, db_session: AsyncSession, auth_service: AuthService):
         """Успешный вход по email возвращает JWT-токен."""
         # Сначала регистрируемся
         reg_data = {
@@ -184,9 +190,7 @@ class TestAuthService:
         result = await auth_service.login(db_session, login_data)
         assert result.access_token is not None
 
-    async def test_login_phone_success(
-        self, db_session: AsyncSession, auth_service: AuthService
-    ):
+    async def test_login_phone_success(self, db_session: AsyncSession, auth_service: AuthService):
         """Успешный вход по телефону возвращает JWT-токен."""
         # Сначала регистрируемся
         reg_data = {
@@ -226,9 +230,7 @@ class TestAuthService:
         with pytest.raises(UnauthorizedError):
             await auth_service.login(db_session, login_data)
 
-    async def test_login_wrong_password(
-        self, db_session: AsyncSession, auth_service: AuthService
-    ):
+    async def test_login_wrong_password(self, db_session: AsyncSession, auth_service: AuthService):
         """Вход с неверным паролем вызывает UnauthorizedError."""
         reg_data = {
             "identifier": "wrongpw@test.com",
@@ -241,9 +243,7 @@ class TestAuthService:
         with pytest.raises(UnauthorizedError):
             await auth_service.login(db_session, login_data)
 
-    async def test_login_publishes_event(
-        self, db_session: AsyncSession, auth_service: AuthService
-    ):
+    async def test_login_publishes_event(self, db_session: AsyncSession, auth_service: AuthService):
         """При входе публикуется событие user.logged_in."""
         mock_bus = MockBus()
         service = AuthService(repository=AuthRepository(), message_bus=mock_bus)
