@@ -9,7 +9,7 @@ from alembic import context
 from src.base.model import Base
 from src.modules.auth.models import Auth
 from src.modules.users.models import User
-from src.modules.telegram_clients.models import TelegramAccount, TelegramSettings
+from src.modules.telegram_clients.models import TelegramAccount, TelegramSettings, TelegramChatState
 from src.modules.notifications.models import NotificationTemplate, NotificationLog
 from src.modules.media.models import StoredFile
 
