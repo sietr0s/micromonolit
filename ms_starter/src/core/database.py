@@ -5,6 +5,8 @@
 Используем asyncpg как драйвер — он быстрее psycopg2 для I/O-bound нагрузки.
 """
 
+from typing import AsyncGenerator
+
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -31,7 +33,7 @@ async_session_factory = async_sessionmaker(
 )
 
 
-async def get_session() -> AsyncSession:
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
     """
     Асинхронный генератор сессий.
 
