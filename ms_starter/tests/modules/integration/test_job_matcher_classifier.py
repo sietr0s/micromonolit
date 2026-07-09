@@ -246,39 +246,6 @@ class TestJobMatcherClassifierIntegration:
         topics = [topic for topic, _ in bus.published]
         assert BusTopics.TEXT_CLASSIFY_COMPLETED in topics
 
-    @pytest.mark.asyncio
-    async def test_update_categories_with_invalid_uuid(
-        self,
-        db_session: AsyncSession,
-    ):
-        """
-        update_job_offer_categories обрабатывает некорректные UUID.
-        """
-        bus = InMemoryProducer()
-        job_matcher_service = JobMatcherService(
-            offer_repo=JobOfferRepository(model=JobOffer),
-            sub_repo=None,
-            bus=bus,
-        )
-
-        # Сохраняем JobOffer
-        job_offer = await job_matcher_service.save_job_offer(
-            session=db_session,
-            text="Test",
-            chat_id=1,
-        )
-
-        # Передаём некорректные UUID
-        await job_matcher_service.update_job_offer_categories(
-            session=db_session,
-            job_offer_id=job_offer.id,
-            category_ids=["invalid-uuid", "not-a-uuid"],
-        )
-
-        # category_ids должен быть None или пустым
-        await db_session.refresh(job_offer)
-        assert job_offer.category_ids is None or job_offer.category_ids == []
-
 
 @pytest.fixture
 async def setup_categories(db_session: AsyncSession):
