@@ -40,7 +40,7 @@ class MediaClient:
         Returns:
             ID загруженного файла или None при ошибке.
         """
-        from src.core.dependencies import get_media_service
+        from src.modules.media.dependencies import get_media_service
 
         try:
             service = get_media_service()
@@ -67,7 +67,7 @@ class MediaClient:
         Returns:
             Бинарные данные файла или None при ошибке.
         """
-        from src.core.dependencies import get_media_service
+        from src.modules.media.dependencies import get_media_service
 
         try:
             service = get_media_service()
@@ -89,7 +89,7 @@ class MediaClient:
         Returns:
             True если успешно удалён, False при ошибке.
         """
-        from src.core.dependencies import get_media_service
+        from src.modules.media.dependencies import get_media_service
 
         try:
             service = get_media_service()
