@@ -3,7 +3,8 @@
 
 Подписка на топик tg.message.send для отправки
 сообщений через Telegram-аккаунты.
-Подписка на топик tg.message.received для загрузки медиа.
+Подписка на топик tg.message.received для загрузки медиа
+и обновления состояния чтения чатов.
 """
 
 import logging
@@ -12,6 +13,8 @@ import uuid
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
 from src.core.clients.media_client import MediaClient
+from src.core.database import get_session
+from src.modules.telegram_clients.repository import TelegramChatStateRepository
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +48,40 @@ def register_handlers(bus: MessageBus, client_manager) -> None:
 
     @bus.subscribe(BusTopics.TG_MESSAGE_RECEIVED)
     async def handle_message_received(message: dict) -> None:
-        """Обработать входящее сообщение и загрузить медиа."""
+        """
+        Обработать входящее сообщение: загрузить медиа и обновить состояние чтения.
+        """
+        account_id_str = message.get("account_id")
+        chat_id = message.get("chat_id")
+        message_id = message.get("message_id")
+
+        # Обновляем состояние чтения чата
+        if account_id_str and chat_id is not None and message_id is not None:
+            try:
+                account_id = uuid.UUID(account_id_str)
+                async for session in get_session():
+                    repository = TelegramChatStateRepository()
+                    await repository.upsert_last_read(
+                        session=session,
+                        account_id=account_id,
+                        chat_id=int(chat_id),
+                        message_id=int(message_id),
+                    )
+                    logger.info(
+                        "Состояние чтения обновлено: account=%s, chat=%s, message_id=%s",
+                        account_id,
+                        chat_id,
+                        message_id,
+                    )
+            except Exception:
+                logger.exception(
+                    "Ошибка обновления состояния чтения: account=%s, chat=%s, message_id=%s",
+                    account_id_str,
+                    chat_id,
+                    message_id,
+                )
+
+        # Загрузка медиа
         media_client = MediaClient()
         media_list = message.get("media", [])
 
