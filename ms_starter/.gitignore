@@ -24,6 +24,10 @@ env/
 .coverage
 htmlcov/
 
+# E2E тесты
+tests/e2e/sessions/
+.env.test
+
 # Миграции (генерируются локально)
 # alembic/versions/ — не игнорируем, миграции в VCS
 
