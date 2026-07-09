@@ -27,10 +27,10 @@ def upgrade() -> None:
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('account_id', sa.UUID(), nullable=False),
         sa.Column('chat_id', sa.BigInteger(), nullable=False),
-        sa.Column('last_read_message_id', sa.BigInteger(), nullable=True),
+        sa.Column('last_read_message_id', sa.BigInteger(), nullable=False),
         sa.ForeignKeyConstraint(
             ['account_id'],
-            ['telegram_accounts.id'],
+            ['telegram_account.id'],
             ondelete='CASCADE'
         ),
         sa.UniqueConstraint('account_id', 'chat_id', name='uq_telegram_chat_state_account_chat'),
