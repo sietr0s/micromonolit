@@ -133,7 +133,7 @@ async def test_on_new_message_with_photo_uploads_to_storage(
         assert message["media"][0]["type"] == "messagemediaphoto"
         assert message["media"][0]["id"] == telegram_media_id
         # file_id будет добавлен обработчиком шины при загрузке в storage
-        assert "temp_data" in message["media"][0]  # Временные данные для обработки
+        assert "data" in message["media"][0]  # Данные для обработки
 
 
 @pytest.mark.asyncio
@@ -206,8 +206,8 @@ async def test_on_new_message_with_media_upload_error(
         assert topic == BusTopics.TG_MESSAGE_RECEIVED
         assert len(message["media"]) == 1
         assert message["media"][0]["id"] == "media123"
-        # temp_data есть для обработки обработчиком шины
-        assert "temp_data" in message["media"][0]
+        # data есть для обработки обработчиком шины
+        assert "data" in message["media"][0]
 
 
 @pytest.mark.asyncio
@@ -348,4 +348,4 @@ async def test_on_new_message_with_video_uploads_to_storage(
         assert message["media"][0]["type"] == "messagemediadocument"
         assert message["media"][0]["id"] == telegram_media_id
         # file_id будет добавлен обработчиком шины при загрузке в storage
-        assert "temp_data" in message["media"][0]  # Временные данные для обработки
+        assert "data" in message["media"][0]  # Данные для обработки
