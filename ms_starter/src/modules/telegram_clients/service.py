@@ -18,9 +18,14 @@ from src.core.bus_topics import BusTopics
 from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.constants import TgAuthStatus
-from src.modules.telegram_clients.models import TelegramAccount, TelegramSettings
+from src.modules.telegram_clients.models import (
+    TelegramAccount,
+    TelegramChatState,
+    TelegramSettings,
+)
 from src.modules.telegram_clients.repository import (
     TelegramAccountRepository,
+    TelegramChatStateRepository,
     TelegramSettingsRepository,
 )
 from src.modules.telegram_clients.schemas.events import (
@@ -47,11 +52,13 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         message_bus: MessageBus,
         client_manager: TelegramClientManager,
         settings_repository: TelegramSettingsRepository | None = None,
+        chat_state_repository: "TelegramChatStateRepository | None" = None,
     ) -> None:
         super().__init__(repository)
         self.message_bus = message_bus
         self.client_manager = client_manager
         self.settings_repository = settings_repository
+        self.chat_state_repository = chat_state_repository
 
     async def request_code(
         self, session: AsyncSession, data: dict, auth_id: uuid.UUID
@@ -267,3 +274,78 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         settings = await self.settings_repository.get_by_account_id(session, account_id)
         if settings:
             await self.settings_repository.delete(session, settings.id)
+
+    # Методы для работы с состоянием чтения чатов
+
+    async def get_chat_state(
+        self,
+        session: AsyncSession,
+        account_id: uuid.UUID,
+        auth_id: uuid.UUID,
+        chat_id: int,
+    ) -> TelegramChatState:
+        """
+        Получить состояние чтения чата.
+
+        Проверяет принадлежность аккаунта пользователю.
+        Выбрасывает NotFoundError если состояние не найдено.
+        """
+        if not self.chat_state_repository:
+            raise RuntimeError("chat_state_repository не инициализирован")
+
+        # Проверяем принадлежность аккаунта пользователю
+        await self._get_user_account(session, account_id, auth_id)
+
+        # Получаем состояние
+        state = await self.chat_state_repository.get_by_account_and_chat(
+            session, account_id, chat_id
+        )
+        if not state:
+            raise NotFoundError(detail="Состояние чтения чата не найдено")
+
+        return state
+
+    async def update_last_read(
+        self,
+        session: AsyncSession,
+        account_id: uuid.UUID,
+        auth_id: uuid.UUID,
+        chat_id: int,
+        message_id: int,
+    ) -> TelegramChatState:
+        """
+        Обновить последнее прочитанное сообщение в чате.
+
+        Проверяет принадлежность аккаунта пользователю.
+        Использует upsert_last_read из репозитория.
+        """
+        if not self.chat_state_repository:
+            raise RuntimeError("chat_state_repository не инициализирован")
+
+        # Проверяем принадлежность аккаунта пользователю
+        await self._get_user_account(session, account_id, auth_id)
+
+        # Обновляем или создаём состояние
+        return await self.chat_state_repository.upsert_last_read(
+            session, account_id, chat_id, message_id
+        )
+
+    async def get_all_chats_state(
+        self,
+        session: AsyncSession,
+        account_id: uuid.UUID,
+        auth_id: uuid.UUID,
+    ) -> list[TelegramChatState]:
+        """
+        Получить все состояния чтения чатов аккаунта.
+
+        Проверяет принадлежность аккаунта пользователю.
+        """
+        if not self.chat_state_repository:
+            raise RuntimeError("chat_state_repository не инициализирован")
+
+        # Проверяем принадлежность аккаунта пользователю
+        await self._get_user_account(session, account_id, auth_id)
+
+        # Получаем все состояния
+        return await self.chat_state_repository.get_all_by_account(session, account_id)

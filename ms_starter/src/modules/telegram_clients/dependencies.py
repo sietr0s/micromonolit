@@ -13,6 +13,7 @@ from src.core.telegram_manager import get_telegram_client_manager
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.repository import (
     TelegramAccountRepository,
+    TelegramChatStateRepository,
     TelegramSettingsRepository,
 )
 from src.modules.telegram_clients.service import TelegramClientService
@@ -26,6 +27,11 @@ def get_telegram_account_repository() -> TelegramAccountRepository:
 def get_telegram_settings_repository() -> TelegramSettingsRepository:
     """Фабрика репозитория настроек Telegram."""
     return TelegramSettingsRepository()
+
+
+def get_telegram_chat_state_repository() -> TelegramChatStateRepository:
+    """Фабрика репозитория состояний чтения чатов Telegram."""
+    return TelegramChatStateRepository()
 
 
 def get_client_manager() -> TelegramClientManager:
@@ -51,6 +57,9 @@ def get_telegram_settings_service(
     bus: MessageBus = Depends(get_message_bus),
     manager: TelegramClientManager = Depends(get_client_manager),
     settings_repo: TelegramSettingsRepository = Depends(get_telegram_settings_repository),
+    chat_state_repo: TelegramChatStateRepository = Depends(
+        get_telegram_chat_state_repository
+    ),
 ) -> TelegramClientService:
     """Фабрика сервиса для работы с настройками Telegram."""
     return TelegramClientService(
@@ -58,4 +67,5 @@ def get_telegram_settings_service(
         message_bus=bus,
         client_manager=manager,
         settings_repository=settings_repo,
+        chat_state_repository=chat_state_repo,
     )

@@ -653,3 +653,338 @@ class TestTgHandlers:
         await asyncio.sleep(0.05)
 
         manager.send_message.assert_not_called()
+
+
+# --- Тесты сервиса: состояние чтения чатов ---
+
+
+class TestTelegramClientServiceChatState:
+    """Тесты методов управления состоянием чтения чатов."""
+
+    async def test_get_chat_state_not_found(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+    ):
+        """Получение несуществующего состояния — NotFoundError."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79007777777",
+                "session_file": "/tmp/s7",
+            },
+        )
+
+        # Пытаемся получить несуществующее состояние
+        with pytest.raises(NotFoundError):
+            await service.get_chat_state(db_session, account.id, existing_auth_id, chat_id=123)
+
+    async def test_update_last_read_create_and_update(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+    ):
+        """Создание и обновление состояния чтения."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79008888888",
+                "session_file": "/tmp/s8",
+            },
+        )
+
+        # Создаём состояние
+        chat_id = 456
+        message_id = 100
+        state = await service.update_last_read(
+            db_session, account.id, existing_auth_id, chat_id, message_id
+        )
+
+        assert state.account_id == account.id
+        assert state.chat_id == chat_id
+        assert state.last_read_message_id == message_id
+
+        # Обновляем состояние
+        new_message_id = 200
+        updated_state = await service.update_last_read(
+            db_session, account.id, existing_auth_id, chat_id, new_message_id
+        )
+
+        assert updated_state.account_id == account.id
+        assert updated_state.chat_id == chat_id
+        assert updated_state.last_read_message_id == new_message_id
+
+    async def test_update_last_read_multiple_chats(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+    ):
+        """Обновление состояния для нескольких чатов."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79009999999",
+                "session_file": "/tmp/s9",
+            },
+        )
+
+        # Обновляем состояния для разных чатов
+        await service.update_last_read(db_session, account.id, existing_auth_id, 1, 10)
+        await service.update_last_read(db_session, account.id, existing_auth_id, 2, 20)
+        await service.update_last_read(db_session, account.id, existing_auth_id, 3, 30)
+
+        # Получаем все состояния
+        all_states = await service.get_all_chats_state(db_session, account.id, existing_auth_id)
+
+        assert len(all_states) == 3
+        chat_ids = {state.chat_id for state in all_states}
+        assert chat_ids == {1, 2, 3}
+
+    async def test_get_all_chats_state(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+    ):
+        """Получение всех состояний чтения аккаунта."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79001112222",
+                "session_file": "/tmp/s10",
+            },
+        )
+
+        # Создаём несколько состояний
+        await service.update_last_read(db_session, account.id, existing_auth_id, 100, 1)
+        await service.update_last_read(db_session, account.id, existing_auth_id, 101, 2)
+
+        # Получаем все состояния
+        states = await service.get_all_chats_state(db_session, account.id, existing_auth_id)
+
+        assert len(states) == 2
+        assert all(state.account_id == account.id for state in states)
+
+    async def test_get_chat_state_wrong_user(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+        other_auth_id: uuid.UUID,
+    ):
+        """Получение состояния чужого аккаунта — NotFoundError."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт для existing_auth_id
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79003334444",
+                "session_file": "/tmp/s11",
+            },
+        )
+
+        # Создаём состояние
+        await service.update_last_read(db_session, account.id, existing_auth_id, 200, 50)
+
+        # Пытаемся получить состояние от имени other_auth_id
+        with pytest.raises(NotFoundError):
+            await service.get_chat_state(db_session, account.id, other_auth_id, chat_id=200)
+
+    async def test_update_last_read_wrong_user(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+        other_auth_id: uuid.UUID,
+    ):
+        """Обновление состояния чужого аккаунта — NotFoundError."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт для existing_auth_id
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79005556666",
+                "session_file": "/tmp/s12",
+            },
+        )
+
+        # Пытаемся обновить состояние от имени other_auth_id
+        with pytest.raises(NotFoundError):
+            await service.update_last_read(
+                db_session, account.id, other_auth_id, chat_id=300, message_id=100
+            )
+
+    async def test_get_all_chats_state_wrong_user(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+        other_auth_id: uuid.UUID,
+    ):
+        """Получение всех состояний чужого аккаунта — NotFoundError."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём аккаунт для existing_auth_id
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79007778888",
+                "session_file": "/tmp/s13",
+            },
+        )
+
+        # Создаём состояние
+        await service.update_last_read(db_session, account.id, existing_auth_id, 400, 150)
+
+        # Пытаемся получить все состояния от имени other_auth_id
+        with pytest.raises(NotFoundError):
+            await service.get_all_chats_state(db_session, account.id, other_auth_id)
+
+    async def test_get_chat_state_not_connected_account(
+        self,
+        db_session: AsyncSession,
+        existing_auth_id: uuid.UUID,
+    ):
+        """Получение состояния для неподключенного аккаунта — работает нормально."""
+        from src.modules.telegram_clients.repository import TelegramChatStateRepository
+
+        bus = InMemoryProducer()
+        manager = TelegramClientManager(message_bus=bus)
+        repo = TelegramAccountRepository()
+        chat_state_repo = TelegramChatStateRepository()
+
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            chat_state_repository=chat_state_repo,
+        )
+
+        # Создаём неподключенный аккаунт
+        account = await repo.create(
+            db_session,
+            {
+                "auth_id": existing_auth_id,
+                "phone": "+79009990000",
+                "session_file": "/tmp/s14",
+                "is_connected": False,
+            },
+        )
+
+        # Создаём состояние
+        state = await service.update_last_read(
+            db_session, account.id, existing_auth_id, chat_id=500, message_id=25
+        )
+
+        assert state.account_id == account.id
+        assert state.chat_id == 500
+        assert state.last_read_message_id == 25
+
+        # Получаем состояние
+        retrieved_state = await service.get_chat_state(
+            db_session, account.id, existing_auth_id, chat_id=500
+        )
+
+        assert retrieved_state.account_id == account.id
+        assert retrieved_state.last_read_message_id == 25
