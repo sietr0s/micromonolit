@@ -22,7 +22,10 @@ from src.core.config import settings
 from src.core.database import async_session_factory
 from src.core.exceptions import NotFoundError
 from src.modules.telegram_clients.constants import ChatType
-from src.modules.telegram_clients.repository import TelegramSettingsRepository
+from src.modules.telegram_clients.repository import (
+    TelegramChatStateRepository,
+    TelegramSettingsRepository,
+)
 from src.modules.telegram_clients.schemas.events import (
     TgMessageReceived,
 )
@@ -164,6 +167,7 @@ class TelegramClientManager:
                     if not should_read:
                         return  # Пропускаем сообщение согласно настройкам
 
+                    # Публикуем событие в шину
                     msg_event = TgMessageReceived(
                         account_id=account_id,
                         chat_id=event.chat_id,
@@ -174,6 +178,21 @@ class TelegramClientManager:
                     )
                     await self._message_bus.publish(
                         BusTopics.TG_MESSAGE_RECEIVED, msg_event.to_bus_dict()
+                    )
+
+                    # Обновляем состояние чтения чата
+                    chat_state_repo = TelegramChatStateRepository()
+                    await chat_state_repo.upsert_last_read(
+                        session=session,
+                        account_id=account_id,
+                        chat_id=event.chat_id,
+                        message_id=event.message.id,
+                    )
+                    logger.info(
+                        "Состояние чтения обновлено: account=%s, chat=%s, message_id=%s",
+                        account_id,
+                        event.chat_id,
+                        event.message.id,
                     )
                 except Exception:
                     logger.exception(
