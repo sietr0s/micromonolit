@@ -2,9 +2,12 @@
 E2E тесты ms_starter — вспомогательные утилиты.
 """
 import asyncio
+import logging
 from typing import Any, Dict, Optional
 from telethon import TelegramClient
-from aiogram import Bot
+from telethon.tl.types import Dialog
+
+logger = logging.getLogger(__name__)
 
 
 async def wait_for_event(
@@ -15,28 +18,57 @@ async def wait_for_event(
 ) -> Optional[Dict[str, Any]]:
     """
     Ждать события из шины с таймаутом.
-    
+
     Args:
-        bus_collector: InMemoryProducer с историей событий
+        bus_collector: InMemoryProducer или другой collector
         topic: Название топика (например, "tg.message.received")
         timeout: Таймаут в секундах
         poll_interval: Интервал опроса в секундах
-    
+
     Returns:
         Событие или None если таймаут
     """
-    start_time = asyncio.get_event_loop().time()
-    
-    while (asyncio.get_event_loop().time() - start_time) < timeout:
+    loop = asyncio.get_event_loop()
+    start_time = loop.time()
+
+    while (loop.time() - start_time) < timeout:
         # Проверить историю событий (если есть)
         if hasattr(bus_collector, 'events'):
             for event in bus_collector.events:
                 if event.get("topic") == topic:
                     return event
-        
+
         await asyncio.sleep(poll_interval)
-    
+
     return None
+
+
+async def _get_bot_dialog(
+    telethon_client: TelegramClient,
+    bot_username: str
+) -> Optional[Dialog]:
+    """
+    Внутренняя функция: найти диалог с ботом.
+
+    Args:
+        telethon_client: Telethon клиент
+        bot_username: Username бота (без @)
+
+    Returns:
+        Dialog или None если не найден
+    """
+    try:
+        dialog = await telethon_client.get_dialogs()
+        
+        for d in dialog:
+            if hasattr(d, 'user') and d.user.username == bot_username:
+                return d
+        
+        logger.warning("Диалог с ботом @%s не найден", bot_username)
+        return None
+    except Exception as e:
+        logger.error("Ошибка при поиске диалога с ботом %s: %s", bot_username, e)
+        return None
 
 
 async def assert_bot_response(
@@ -47,40 +79,36 @@ async def assert_bot_response(
 ) -> bool:
     """
     Проверить ответ от бота через Telethon.
-    
+
     Args:
         telethon_client: Telethon клиент
         bot_username: Username бота (без @)
         expected_text: Ожидаемый текст (если None, проверяет наличие любого ответа)
         timeout: Таймаут в секундах
-    
+
     Returns:
         True если ответ получен и совпадает
     """
-    # Получить диалог с ботом
-    dialog = await telethon_client.get_dialogs()
-    
-    bot_dialog = None
-    for d in dialog:
-        if hasattr(d, 'user') and d.user.username == bot_username:
-            bot_dialog = d
-            break
+    bot_dialog = await _get_bot_dialog(telethon_client, bot_username)
     
     if not bot_dialog:
         return False
-    
-    # Получить сообщения
-    messages = await telethon_client.get_messages(bot_dialog, limit=1)
-    
-    if not messages:
+
+    try:
+        messages = await telethon_client.get_messages(bot_dialog, limit=1)
+        
+        if not messages:
+            return False
+
+        last_message = messages[0]
+
+        if expected_text is None:
+            return True
+
+        return last_message.text == expected_text
+    except Exception as e:
+        logger.error("Ошибка при получении сообщений от бота: %s", e)
         return False
-    
-    last_message = messages[0]
-    
-    if expected_text is None:
-        return True
-    
-    return last_message.text == expected_text
 
 
 async def get_last_message_from_bot(
@@ -89,28 +117,26 @@ async def get_last_message_from_bot(
 ) -> Optional[str]:
     """
     Получить последнее сообщение от бота.
-    
+
     Args:
         telethon_client: Telethon клиент
         bot_username: Username бота (без @)
-    
+
     Returns:
         Текст сообщения или None
     """
-    dialog = await telethon_client.get_dialogs()
-    
-    bot_dialog = None
-    for d in dialog:
-        if hasattr(d, 'user') and d.user.username == bot_username:
-            bot_dialog = d
-            break
+    bot_dialog = await _get_bot_dialog(telethon_client, bot_username)
     
     if not bot_dialog:
         return None
-    
-    messages = await telethon_client.get_messages(bot_dialog, limit=1)
-    
-    if not messages:
+
+    try:
+        messages = await telethon_client.get_messages(bot_dialog, limit=1)
+        
+        if not messages:
+            return None
+
+        return messages[0].text
+    except Exception as e:
+        logger.error("Ошибка при получении сообщения от бота: %s", e)
         return None
-    
-    return messages[0].text

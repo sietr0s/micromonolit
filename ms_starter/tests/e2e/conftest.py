@@ -125,7 +125,16 @@ async def e2e_db_session() -> AsyncGenerator[AsyncSession, None]:
     async_session_maker = async_sessionmaker(engine, expire_on_commit=False)
     
     async with async_session_maker() as session:
-        yield session
+        try:
+            yield session
+            # Коммит если тест прошёл успешно
+            await session.commit()
+        except Exception:
+            # Rollback при ошибке теста
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
     
     await engine.dispose()
 

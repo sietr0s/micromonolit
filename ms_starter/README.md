@@ -61,6 +61,47 @@ pre-commit run --all-files
 ## Тесты и линтинг
 
 ```bash
+# Unit и интеграционные тесты
 pytest tests/ -v
+
+# E2E тесты (реальный Telegram API)
+pytest tests/e2e/ -v
+
+# Запуск с маркерами
+pytest tests/e2e/ -v -m "e2e and telegram"
+
+# Линтинг
 ruff check src/ tests/
 ```
+
+### E2E тесты
+
+E2E тесты используют **реальный Telegram API** (Telethon + aiogram) для проверки сквозной интеграции модулей.
+
+**Быстрый старт:**
+
+```bash
+# 1. Настройка окружения
+cp .env.test.example .env.test
+# Заполните TG_API_ID, TG_API_HASH, TG_BOT_TOKEN, TG_TEST_USER_PHONE
+
+# 2. Первая аутентификация (создание session)
+mkdir -p /tmp/ms_starter_e2e_tests
+pytest tests/e2e/scenarios/test_registration.py -v
+
+# 3. Запуск всех E2E тестов
+pytest tests/e2e/ -v
+```
+
+**Документация:** См. [docs/e2e-testing.md](docs/e2e-testing.md) для подробного руководства.
+
+**Структура тестов:**
+- `tests/e2e/scenarios/` — User Journey (регистрация, сообщения, команды боту, match)
+- `tests/e2e/conftest.py` — фикстуры (Telethon клиент, aiogram бот, БД, шина)
+- `tests/e2e/utils.py` — вспомогательные функции
+
+**Маркеры:**
+- `@pytest.mark.e2e` — E2E тесты
+- `@pytest.mark.telegram` — тесты с Telegram API
+- `@pytest.mark.bot` — тесты с ботом
+- `@pytest.mark.slow` — медленные тесты (полный цикл)
