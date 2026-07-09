@@ -235,7 +235,7 @@ class TestNotificationService:
             await service.get_template(db_session, created.id)
 
     @pytest.mark.asyncio
-    async def test_send_notification_with_db_template(self, db_session: AsyncSession, service):
+    async def test_send_notification_with_db_template(self, db_session: AsyncSession, service, mock_users_client):
         # Создаём шаблон в БД
         await service.create_template(
             db_session,
@@ -258,10 +258,11 @@ class TestNotificationService:
         assert log.status == "sent"
         assert log.subject == "Hi Ivan"
         assert log.body == "Hello Ivan!"
-        assert log.recipient == "ivan@test.com"
+        assert "user" in log.recipient
+        assert "@test.com" in log.recipient
 
     @pytest.mark.asyncio
-    async def test_send_notification_no_template(self, db_session: AsyncSession, service):
+    async def test_send_notification_no_template(self, db_session: AsyncSession, service, mock_users_client):
         auth_id = uuid.uuid4()
         log = await service.send_notification(
             session=db_session,
@@ -275,7 +276,7 @@ class TestNotificationService:
         assert log.body is not None
 
     @pytest.mark.asyncio
-    async def test_get_history(self, db_session: AsyncSession, service):
+    async def test_get_history(self, db_session: AsyncSession, service, mock_users_client):
         auth_id = uuid.uuid4()
         await service.send_notification(
             session=db_session,
