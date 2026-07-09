@@ -33,8 +33,18 @@ from src.modules.users.service import UserService
 # SQLite в памяти для тестов — изолирована и быстра
 TEST_DATABASE_URL = "sqlite+aiosqlite://"
 
-# Создаём тестовый движок
+# Создаём тестовый движок с поддержкой foreign keys
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def enable_sqlite_foreign_keys():
+    """Включает поддержку foreign keys для SQLite."""
+    from sqlalchemy import text
+
+    async with test_engine.begin() as conn:
+        await conn.execute(text("PRAGMA foreign_keys=ON"))
+    yield
 TestSessionLocal = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
 
 

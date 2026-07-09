@@ -7,7 +7,7 @@
 
 import uuid
 
-from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, String
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.base.model import BaseModel
@@ -102,4 +102,38 @@ class TelegramSettings(BaseModel):
         JSON,
         default=list,
         nullable=True,
+    )
+
+
+class TelegramChatState(BaseModel):
+    """
+    Состояние чтения чата Telegram.
+
+    Хранит ID последнего прочитанного сообщения для пары (account_id, chat_id).
+    Используется для отслеживания прогресса чтения сообщений.
+    """
+
+    __tablename__ = "telegram_chat_state"
+
+    # Связь с TelegramAccount (cascade delete)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("telegram_account.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # ID чата в Telegram
+    chat_id: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        index=True,
+    )
+    # ID последнего прочитанного сообщения
+    last_read_message_id: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+    )
+
+    # Уникальность пары (account_id, chat_id)
+    __table_args__ = (
+        UniqueConstraint("account_id", "chat_id", name="uq_telegram_chat_state_account_chat"),
     )
