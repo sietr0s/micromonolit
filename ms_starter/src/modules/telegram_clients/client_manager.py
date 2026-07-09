@@ -18,6 +18,7 @@ from telethon.errors import SessionPasswordNeededError
 
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
+from src.core.clients.media_client import MediaClient
 from src.core.config import settings
 from src.core.database import async_session_factory
 from src.core.exceptions import NotFoundError
@@ -144,7 +145,15 @@ class TelegramClientManager:
 
         @client.on(events.NewMessage)
         async def on_new_message(event: events.NewMessage.Event) -> None:
-            """Публикует входящее сообщение в шину."""
+            """
+            Обработать входящее сообщение.
+            
+            Выполняет:
+            1. Проверка настроек (should_read_message)
+            2. Публикация события в шину
+            3. Обновление состояния чтения чата
+            4. Загрузка медиа в storage
+            """
             async with async_session_factory() as session:
                 try:
                     # Определяем тип чата
@@ -167,6 +176,9 @@ class TelegramClientManager:
                     if not should_read:
                         return  # Пропускаем сообщение согласно настройкам
 
+                    # Извлекаем медиа из сообщения
+                    media = await self._extract_media(client, event.message)
+
                     # Публикуем событие в шину
                     msg_event = TgMessageReceived(
                         account_id=account_id,
@@ -174,7 +186,7 @@ class TelegramClientManager:
                         message_id=event.message.id,
                         sender_id=event.sender_id,
                         text=event.message.text,
-                        media=await self._extract_media(client, event.message),
+                        media=media,
                     )
                     await self._message_bus.publish(
                         BusTopics.TG_MESSAGE_RECEIVED, msg_event.to_bus_dict()
@@ -194,6 +206,11 @@ class TelegramClientManager:
                         event.chat_id,
                         event.message.id,
                     )
+
+                    # Загружаем медиа в storage
+                    if media:
+                        await self._upload_media_to_storage(media)
+
                 except Exception:
                     logger.exception(
                         "Ошибка при обработке входящего сообщения для аккаунта %s",
@@ -237,13 +254,53 @@ class TelegramClientManager:
             {
                 "type": media_type,
                 "id": telegram_file_id,
-                "temp_data": media_bytes,
+                "data": media_bytes,
                 "filename": filename,
                 "content_type": content_type,
             }
         )
 
         return media
+
+    async def _upload_media_to_storage(self, media: list[dict[str, str | None]]) -> None:
+        """
+        Загрузить медиа из Telegram в storage.
+
+        Args:
+            media: Список словарей с медиа (с temp_data)
+        """
+        media_client = MediaClient()
+
+        for media_item in media:
+            data = media_item.get("data")
+            if data is None:
+                continue
+
+            filename = media_item.get("filename", "unknown.dat")
+            content_type = media_item.get("content_type", "application/octet-stream")
+            media_type = media_item.get("type", "unknown")
+            telegram_id = media_item.get("id", "")
+
+            storage_file_id = await media_client.upload_media_to_storage(
+                file_bytes=data,
+                filename=filename,
+                content_type=content_type,
+                is_public=False,
+            )
+
+            if storage_file_id:
+                media_item["file_id"] = storage_file_id
+                logger.info(
+                    "Медиа загружено: type=%s, telegram_id=%s, storage_id=%s",
+                    media_type,
+                    telegram_id,
+                    storage_file_id,
+                )
+            else:
+                logger.warning("Не удалось загрузить медиа: %s", filename)
+
+            # Удаляем temp_data после загрузки
+            del media_item["temp_data"]
 
     async def send_message(self, account_id: uuid.UUID, chat_id: int, text: str) -> None:
         """Отправить сообщение через указанный аккаунт."""
