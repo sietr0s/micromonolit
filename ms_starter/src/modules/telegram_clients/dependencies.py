@@ -47,9 +47,17 @@ def get_telegram_client_service(
     repo: TelegramAccountRepository = Depends(get_telegram_account_repository),
     bus: MessageBus = Depends(get_message_bus),
     manager: TelegramClientManager = Depends(get_client_manager),
+    settings_repo: TelegramSettingsRepository = Depends(get_telegram_settings_repository),
+    chat_state_repo: TelegramChatStateRepository = Depends(get_telegram_chat_state_repository),
 ) -> TelegramClientService:
     """Фабрика сервиса Telegram-клиентов."""
-    return TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+    return TelegramClientService(
+        repository=repo,
+        message_bus=bus,
+        client_manager=manager,
+        settings_repository=settings_repo,
+        chat_state_repository=chat_state_repo,
+    )
 
 
 def get_telegram_settings_service(

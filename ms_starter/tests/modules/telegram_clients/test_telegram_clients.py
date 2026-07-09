@@ -15,7 +15,11 @@ from src.core.bus_topics import BusTopics
 from src.core.exceptions import ConflictError, NotFoundError
 from src.modules.telegram_clients.client_manager import TelegramClientManager
 from src.modules.telegram_clients.models import TelegramAccount
-from src.modules.telegram_clients.repository import TelegramAccountRepository
+from src.modules.telegram_clients.repository import (
+    TelegramAccountRepository,
+    TelegramChatStateRepository,
+    TelegramSettingsRepository,
+)
 from src.modules.telegram_clients.schemas.events import (
     TgAccountConnected,
     TgAccountDisconnected,
@@ -46,15 +50,29 @@ def client_manager(message_bus: InMemoryProducer) -> TelegramClientManager:
 
 
 @pytest.fixture
+def settings_repository() -> TelegramSettingsRepository:
+    return TelegramSettingsRepository()
+
+
+@pytest.fixture
+def chat_state_repository() -> TelegramChatStateRepository:
+    return TelegramChatStateRepository()
+
+
+@pytest.fixture
 def tg_service(
     tg_repository: TelegramAccountRepository,
     message_bus: InMemoryProducer,
     client_manager: TelegramClientManager,
+    settings_repository: TelegramSettingsRepository,
+    chat_state_repository: TelegramChatStateRepository,
 ) -> TelegramClientService:
     return TelegramClientService(
         repository=tg_repository,
         message_bus=message_bus,
         client_manager=client_manager,
+        settings_repository=settings_repository,
+        chat_state_repository=chat_state_repository,
     )
 
 
@@ -293,8 +311,14 @@ class TestTelegramClientServiceDeleteAccount:
 
         repo = TelegramAccountRepository()
         manager = TelegramClientManager(message_bus=MockBus())
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
         service = TelegramClientService(
-            repository=repo, message_bus=MockBus(), client_manager=manager
+            repository=repo,
+            message_bus=MockBus(),
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
         )
 
         account = await repo.create(
@@ -329,7 +353,15 @@ class TestTelegramClientServiceAuth:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         data = CodeRequest(account_id=tg_account.id, code="12345")
         with pytest.raises(NotFoundError):
@@ -345,7 +377,15 @@ class TestTelegramClientServiceAuth:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         data = PasswordRequest(account_id=tg_account.id, password="pass")
         with pytest.raises(NotFoundError):
@@ -377,8 +417,14 @@ class TestTelegramClientServiceAuth:
         )
 
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
         service = TelegramClientService(
-            repository=repo, message_bus=MockBus(), client_manager=manager
+            repository=repo,
+            message_bus=MockBus(),
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
         )
 
         data = CodeRequest(account_id=tg_account.id, code="12345")
@@ -400,7 +446,15 @@ class TestTelegramClientServiceAuth:
         manager.sign_in_with_code = AsyncMock(return_value="2fa_required")
 
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         data = CodeRequest(account_id=tg_account.id, code="12345")
         result = await service.verify_code(db_session, data.model_dump(), existing_auth_id)
@@ -432,8 +486,14 @@ class TestTelegramClientServiceAuth:
         )
 
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
         service = TelegramClientService(
-            repository=repo, message_bus=MockBus(), client_manager=manager
+            repository=repo,
+            message_bus=MockBus(),
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
         )
 
         data = PasswordRequest(account_id=tg_account.id, password="cloudpass")
@@ -460,7 +520,15 @@ class TestTelegramClientServiceChatsMessages:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         with pytest.raises(NotFoundError):
             await service.get_chats(db_session, connected_tg_account.id, other_auth_id)
@@ -475,7 +543,15 @@ class TestTelegramClientServiceChatsMessages:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         with pytest.raises(ConflictError):
             await service.get_chats(db_session, tg_account.id, existing_auth_id)
@@ -490,7 +566,15 @@ class TestTelegramClientServiceChatsMessages:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         with pytest.raises(ConflictError):
             await service.get_messages(
@@ -513,7 +597,15 @@ class TestTelegramClientServiceChatsMessages:
         )
 
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         result = await service.get_chats(db_session, connected_tg_account.id, existing_auth_id)
         assert len(result) == 1
@@ -542,7 +634,15 @@ class TestTelegramClientServiceChatsMessages:
         )
 
         repo = TelegramAccountRepository()
-        service = TelegramClientService(repository=repo, message_bus=bus, client_manager=manager)
+        settings_repo = TelegramSettingsRepository()
+        chat_state_repo = TelegramChatStateRepository()
+        service = TelegramClientService(
+            repository=repo,
+            message_bus=bus,
+            client_manager=manager,
+            settings_repository=settings_repo,
+            chat_state_repository=chat_state_repo,
+        )
 
         result = await service.get_messages(
             db_session, connected_tg_account.id, chat_id=1, auth_id=existing_auth_id
@@ -672,12 +772,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -706,12 +808,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -757,12 +861,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -799,12 +905,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -840,12 +948,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -878,12 +988,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -915,12 +1027,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 
@@ -952,12 +1066,14 @@ class TestTelegramClientServiceChatState:
         bus = InMemoryProducer()
         manager = TelegramClientManager(message_bus=bus)
         repo = TelegramAccountRepository()
+        settings_repo = TelegramSettingsRepository()
         chat_state_repo = TelegramChatStateRepository()
 
         service = TelegramClientService(
             repository=repo,
             message_bus=bus,
             client_manager=manager,
+            settings_repository=settings_repo,
             chat_state_repository=chat_state_repo,
         )
 

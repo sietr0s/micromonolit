@@ -51,8 +51,8 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         repository: TelegramAccountRepository,
         message_bus: MessageBus,
         client_manager: TelegramClientManager,
-        settings_repository: TelegramSettingsRepository | None = None,
-        chat_state_repository: "TelegramChatStateRepository | None" = None,
+        settings_repository: TelegramSettingsRepository,
+        chat_state_repository: TelegramChatStateRepository,
     ) -> None:
         super().__init__(repository)
         self.message_bus = message_bus
@@ -290,9 +290,6 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         Проверяет принадлежность аккаунта пользователю.
         Выбрасывает NotFoundError если состояние не найдено.
         """
-        if not self.chat_state_repository:
-            raise RuntimeError("chat_state_repository не инициализирован")
-
         # Проверяем принадлежность аккаунта пользователю
         await self._get_user_account(session, account_id, auth_id)
 
@@ -319,9 +316,6 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
         Проверяет принадлежность аккаунта пользователю.
         Использует upsert_last_read из репозитория.
         """
-        if not self.chat_state_repository:
-            raise RuntimeError("chat_state_repository не инициализирован")
-
         # Проверяем принадлежность аккаунта пользователю
         await self._get_user_account(session, account_id, auth_id)
 
@@ -341,9 +335,6 @@ class TelegramClientService(BaseService[TelegramAccountRepository]):
 
         Проверяет принадлежность аккаунта пользователю.
         """
-        if not self.chat_state_repository:
-            raise RuntimeError("chat_state_repository не инициализирован")
-
         # Проверяем принадлежность аккаунта пользователю
         await self._get_user_account(session, account_id, auth_id)
 
