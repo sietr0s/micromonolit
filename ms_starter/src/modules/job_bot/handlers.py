@@ -1,25 +1,83 @@
 """
 Обработчики событий модуля job_bot (шлюз Telegram).
 
-Подписка на bot.message.incoming — входящие сообщения от пользователя.
-Подписка на bot.message.outgoing — исходящие сообщения пользователю.
-Никакой бизнес-логики — только транспорт.
+Входящие сообщения (aiogram handlers):
+- Ловят сообщения от пользователей в Telegram
+- Публикуют в топик bot.message.incoming
+- Не содержат бизнес-логики — только транспорт
+
+Исходящие сообщения (шина):
+- Подписка на bot.message.outgoing
+- Отправка сообщений через Telegram API
 """
 
 import logging
 
+from aiogram import Router
+from aiogram.types import Message
+
 from src.bus.interface import MessageBus
 from src.core.bus_topics import BusTopics
+from src.modules.job_bot.schemas.events import BotMessageIncoming
 from src.modules.job_bot.service import BotService
 
 logger = logging.getLogger(__name__)
 
 
+def register_incoming_handlers(bus: MessageBus) -> Router:
+    """
+    Регистрация aiogram-обработчиков для входящих сообщений.
+
+    Все обработчики только публикуют события в шину.
+    Бизнес-логика обрабатывается подписчиками (job_matcher).
+
+    Returns:
+        Router с зарегистрированными обработчиками.
+    """
+    router = Router()
+
+    @router.message()
+    async def handle_incoming_message(message: Message) -> None:
+        """
+        Обработчик всех входящих сообщений.
+
+        Публикует событие bot.message.incoming в шину.
+        Извлекает команду из текста сообщения (если начинается с /).
+        """
+        logger.info(
+            "Получено сообщение от chat_id=%s: %s",
+            message.chat.id,
+            message.text,
+        )
+
+        # Извлекаем команду из первого слова
+        command = None
+        if message.text and message.text.startswith("/"):
+            command = message.text.split()[0].split("@")[0]
+
+        event = BotMessageIncoming(
+            chat_id=message.chat.id,
+            text=message.text or "",
+            command=command,
+        )
+
+        await bus.publish(
+            BusTopics.BOT_MESSAGE_INCOMING,
+            event.to_bus_dict(),
+        )
+
+    return router
+
+
 def register_outgoing_handlers(bus: MessageBus, bot_service: BotService) -> None:
     """
-    Регистрация обработчиков исходящих сообщений.
+    Регистрация обработчиков шины для исходящих сообщений.
 
-    bot_service — экземпляр BotService для отправки сообщений.
+    Подписка на bot.message.outgoing — отправка сообщений пользователю через бота.
+
+    Args:
+        bus: Шина сообщений для подписки.
+        bot_service: Сервис для отправки сообщений через Telegram API.
     """
 
     @bus.subscribe(BusTopics.BOT_MESSAGE_OUTGOING)
@@ -38,34 +96,3 @@ def register_outgoing_handlers(bus: MessageBus, bot_service: BotService) -> None
             text=text,
             keyboard=keyboard,
         )
-
-
-def register_incoming_handlers(bus: MessageBus) -> None:
-    """
-    Регистрация обработчиков входящих сообщений.
-
-    Публикует bot.message.incoming — job_matcher подписывается
-    и обрабатывает бизнес-логику.
-    """
-
-    @bus.subscribe(BusTopics.BOT_MESSAGE_INCOMING)
-    async def handle_incoming_message(message: dict) -> None:
-        """Обработчик: входящее сообщение от пользователя."""
-        chat_id = message.get("chat_id")
-        text = message.get("text", "")
-        command = message.get("command")
-
-        if not chat_id:
-            logger.warning("Нет chat_id во входящем сообщении: %s", message)
-            return
-
-        if command == "/start":
-            logger.info("Команда /start от chat_id=%s", chat_id)
-            # ✅ Публикуем исходящее сообщение с приветствием
-            await bus.publish(
-                BusTopics.BOT_MESSAGE_OUTGOING,
-                {
-                    "chat_id": chat_id,
-                    "text": "Добро пожаловать! Я бот для поиска вакансий.",
-                },
-            )

@@ -41,7 +41,6 @@ async def send_notification(
         template_name=data.template_name,
         channel=data.channel,
         body=data.body,
-        recipient=data.recipient,
     )
     return log
 

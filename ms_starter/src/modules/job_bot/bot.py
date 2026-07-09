@@ -38,11 +38,19 @@ def create_dispatcher(bus: MessageBus, bot_service: BotService) -> Dispatcher:
     """
     Создать диспетчер и зарегистрировать обработчики.
 
-    Регистрирует обработчики шины (исходящие сообщения).
+    Регистрирует:
+    - aiogram-обработчики входящих сообщений (публикуют в шину)
+    - обработчики шины исходящих сообщений (отправляют через Telegram API)
     """
     dp = Dispatcher()
+
+    # Регистрация обработчиков шины (исходящие сообщения)
     register_outgoing_handlers(bus, bot_service)
-    register_incoming_handlers(bus)
+
+    # Регистрация aiogram-обработчиков (входящие сообщения)
+    incoming_router = register_incoming_handlers(bus)
+    dp.include_router(incoming_router)
+
     return dp
 
 

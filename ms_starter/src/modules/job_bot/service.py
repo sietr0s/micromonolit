@@ -10,6 +10,12 @@ import logging
 from aiogram import Bot
 
 from src.modules.job_bot.keyboards import get_main_keyboard
+from src.modules.job_bot.texts import (
+    VACANCY_LOCATION_TEMPLATE,
+    VACANCY_SALARY_TEMPLATE,
+    VACANCY_SALARY_UNKNOWN,
+    VACANCY_TAGS_TEMPLATE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -84,12 +90,12 @@ class BotService:
         if description:
             text_parts.append(description)
         if salary_from or salary_to:
-            salary = f"{salary_from or '?'} - {salary_to or '?'} ₽"
-            text_parts.append(f"💰 *Зарплата:* {salary}")
+            salary = f"{salary_from or VACANCY_SALARY_UNKNOWN} - {salary_to or VACANCY_SALARY_UNKNOWN} ₽"
+            text_parts.append(VACANCY_SALARY_TEMPLATE.format(salary=salary))
         if location:
-            text_parts.append(f"📍 *Локация:* {location}")
+            text_parts.append(VACANCY_LOCATION_TEMPLATE.format(location=location))
         if tags:
-            text_parts.append(f"🏷 *Теги:* {', '.join(tags[:5])}")
+            text_parts.append(VACANCY_TAGS_TEMPLATE.format(tags=", ".join(tags[:5])))
 
         text = "\n\n".join(text_parts)
 

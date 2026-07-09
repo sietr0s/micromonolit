@@ -100,38 +100,19 @@ class NotificationService(BaseService[NotificationTemplateRepository]):
         template_name: str,
         channel: str,
         body: dict,
-        recipient: str | None = None,
     ) -> NotificationLog:
         """
         Отправить уведомление.
 
-        1. Найти шаблон (БД → файлы)
-        2. Рендерить Jinja2
-        3. Отправить через провайдер
-        4. Сохранить в лог
-
-        Если recipient=None и channel="email", резолвим email по auth_id.
+        1. Резолвим email по auth_id через UsersClient (для email-канала)
+        2. Найти шаблон (БД → файлы)
+        3. Рендерить Jinja2
+        4. Отправить через провайдер
+        5. Сохранить в лог
         """
-        # Резолвим recipient если не указан и канал email
-        if recipient is None and channel == NotificationChannel.EMAIL:
-            client = UsersClient()
-            recipient = await client.resolve_email_by_auth_id(auth_id)
-            if recipient is None:
-                # Не удалось резолвить email — создаём лог с ошибкой
-                log = await self.log_repo.create(
-                    session,
-                    {
-                        "auth_id": auth_id,
-                        "channel": channel,
-                        "template_name": template_name,
-                        "recipient": None,
-                        "subject": template_name,
-                        "body": str(body),
-                        "status": NotificationStatus.FAILED,
-                        "error_message": "Не удалось получить email получателя",
-                    },
-                )
-                return log
+        # Резолвим email по auth_id
+        client = UsersClient()
+        recipient = await client.resolve_email_by_auth_id(auth_id)
 
         # Ищем шаблон
         template_data = await find_template(session, template_name, channel)

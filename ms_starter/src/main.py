@@ -139,6 +139,8 @@ async def lifespan(app: FastAPI):
     if settings.TG_BOT_TOKEN:
         bot = create_bot(settings.TG_BOT_TOKEN)
         bot_service = create_bot_service(bot)
+
+        # Создание диспетчера и регистрация обработчиков
         dp = create_dispatcher(producer, bot_service)
 
         if settings.TG_BOT_MODE == "webhook":

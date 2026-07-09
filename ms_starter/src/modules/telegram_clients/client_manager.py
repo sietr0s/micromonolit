@@ -299,8 +299,8 @@ class TelegramClientManager:
             else:
                 logger.warning("Не удалось загрузить медиа: %s", filename)
 
-            # Удаляем temp_data после загрузки
-            del media_item["temp_data"]
+            # Удаляем data после загрузки если есть
+            media_item.pop("data", None)
 
     async def send_message(self, account_id: uuid.UUID, chat_id: int, text: str) -> None:
         """Отправить сообщение через указанный аккаунт."""
