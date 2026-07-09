@@ -254,7 +254,6 @@ class TestNotificationService:
             template_name="greet",
             channel="email",
             body={"name": "Ivan"},
-            recipient="ivan@test.com",
         )
         assert log.status == "sent"
         assert log.subject == "Hi Ivan"
@@ -270,7 +269,6 @@ class TestNotificationService:
             template_name="nonexistent",
             channel="email",
             body={"key": "value"},
-            recipient="test@test.com",
         )
         assert log.status == "sent"
         # Без шаблона body превращается в строку
@@ -285,7 +283,6 @@ class TestNotificationService:
             template_name="test",
             channel="email",
             body={},
-            recipient="test@test.com",
         )
         history = await service.get_history(db_session, skip=0, limit=10)
         assert len(history) >= 1

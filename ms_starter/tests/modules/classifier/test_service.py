@@ -198,7 +198,6 @@ class TestClassifierServiceProcessClassifyRequest:
             session=db_session,
             request_id=request_id,
             text=text,
-            source_module="test",
         )
 
         # Проверяем что лог не создан (нет категорий)
@@ -223,7 +222,6 @@ class TestClassifierServiceProcessClassifyRequest:
             session=db_session,
             request_id=request_id,
             text=text,
-            source_module="test",
         )
 
         # Проверяем что лог создан
@@ -240,4 +238,3 @@ class TestClassifierServiceProcessClassifyRequest:
         assert our_log is not None
         assert our_log.text_hash
         assert our_log.text_preview == text[:200]
-        assert our_log.source_module == "test"
